@@ -65,8 +65,8 @@ body {
   <form action="/cgi_swload.shtml">             
     <!-- <label for="swload">HTTP server hostname</label>
     <input type="text" id="swlhst" name="swlhst" value="<!--#swlhst-->"><br><br>    -->
-    <label for="swload">HTTP server URL</label>
-    <input type="text" id="swlurl" name="swlurl" value="<!--#swlurl-->"><br><br>  
+    <label for="swload">URL</label>
+    <input type="text" style="width: 60ch;" id="swlurl" name="swlurl" value="<!--#swlurl-->"><br><br>  
     <!-- <label for="swload">File to download</label>
     <input type="text" id="swlfle" name="swlfle" value="<!--#swlfle-->"><br><br>                                               -->
       <br>

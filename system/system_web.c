@@ -41,7 +41,10 @@ int system_web_init(void)
     sys_web.connect_failures = 0;   
 
     STRNCPY(sys_web.software_server,"psycho.badnet", sizeof(sys_web.software_server));
-    STRNCPY(sys_web.software_url,"http://psycho.badnet/hc", sizeof(sys_web.software_url));
+    //https://github.com/NewmanIsTheStar/thermostat/releases/download/v01.00.03/thermostat_pico2w.uf2
+    STRNCPY(sys_web.software_url,"http://psycho.badnet/", sizeof(sys_web.software_url));
+    STRAPPEND(sys_web.software_url, APP_NAME);    
+    STRAPPEND(sys_web.software_url, ".uf2");  
     STRNCPY(sys_web.software_file,"/pluto.bin", sizeof(sys_web.software_file));        
     sys_web.software_download_now = 0;
 
