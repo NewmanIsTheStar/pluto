@@ -41,6 +41,8 @@ int sanitize_daylight_saving_date(char *in, char *out, int len);
 int daylight_savings_active(datetime_t date);
 int get_daylight_saving_month_and_day(int year, char *date_description, int *daylight_savings_month, int *daylight_savings_day);
 const char *day_name(int day);
+int string_to_mow(char *string, int length);
+int mow_to_string(char *string, int length, int mow);
 
 // calendar_webui.c
 int set_calendar_html_page(void);
