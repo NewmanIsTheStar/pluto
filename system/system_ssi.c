@@ -51,6 +51,7 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
     char gpio_list[192];
     int schedule_slot;
     int schedule_relay;
+    int app_handler_error_status = 0;
 
     switch(iIndex) {
 
@@ -440,9 +441,9 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
 
         default:
         {
-            printed = application_ssi_handler(iIndex, pcInsert, iInsertLen, connection_state);
+            printed = application_ssi_handler(iIndex, pcInsert, iInsertLen, connection_state, &app_handler_error_status);
 
-            if (printed == 0)
+            if (app_handler_error_status)
             {
                 printed = snprintf(pcInsert, iInsertLen, "Unhandled SSI tag");
             }
