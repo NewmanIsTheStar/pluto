@@ -99,7 +99,7 @@ body {
   <!-- Removed the extra </div> that was here -->
 
   <br>  
-  <form action="/gpio_default.cgi">           
+  <form action="/cgi_gpio_default.shtml">           
       <label for="gpion">Select GPIO to alter</label><br>
       <select name="gpion" id="gpion" style="font-size: 28px;">                
         <option value="0">GPIO0</option>

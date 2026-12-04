@@ -4,14 +4,21 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-#include "FreeRTOS.h"
+// #include "FreeRTOS.h"
+// #include "system_web.h"
+// #include "utility.h"
+// #include "application_config.h"
+
+#include "lwip/sockets.h"
+#include "utility.h"
+#include "application_config.h"
+#include "application_web.h"
 #include "system_web.h"
-
-
 //prototype
 
 // external variables
 extern SYS_WEB_VARIABLES_T sys_web;
+extern APP_WEB_VARIABLES_T app_web;
 
 //global
 
@@ -57,7 +64,7 @@ int send_govee_command(int on, int red, int green, int blue)
         {
             lwip_close(govee_socket);
             govee_socket = -1;
-            web.govee_transmit_failures++;
+            app_web.govee_transmit_failures++;
         }  
 
     }  
@@ -162,7 +169,7 @@ int check_govee_state(void)
         {
             lwip_close(govee_socket);
             govee_socket = -1;
-            web.govee_transmit_failures++;
+            app_web.govee_transmit_failures++;
         }  
 
     }    

@@ -82,7 +82,7 @@
 <div class="container">
     <h2 class="flex-heading">
         <span>Text Editor</span>
-        <a id="saveTrigger" href="/save_text_file.cgi" class="reverse-video-link">SAVE</a>        
+        <a id="saveTrigger" href="/cgi_save_text_file.shtml" class="reverse-video-link">SAVE</a>        
     </h2>     
     <textarea id="editor" autocomplete="off" spellcheck="false" placeholder="Enter text here..."></textarea>
     <div class="footer">
@@ -98,7 +98,7 @@
     const saveTrigger = document.getElementById('saveTrigger');
     
     // LWIP HTTPD endpoint path
-    const SERVER_ENDPOINT = '/save_ascii.cgi'; 
+    const SERVER_ENDPOINT = '/cgi_save_ascii.shtml'; 
 
     // Fetch initial RAM buffer content on load
     window.addEventListener('DOMContentLoaded', () => {

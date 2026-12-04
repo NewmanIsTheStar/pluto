@@ -14,7 +14,7 @@
 #include "calendar.h"
 #include "pluto.h"
 #include "utility.h"
-
+#include "application_config.h"
 
 
 // global variable

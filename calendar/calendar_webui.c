@@ -16,7 +16,8 @@
 
 
 // global variable
-char current_calendar_web_page[50] = "/landscape.shtml";
+//char current_calendar_web_page[50] = "/landscape.shtml";
+char *current_calendar_web_page;
 
 
 /*!
@@ -49,39 +50,47 @@ int set_calendar_html_page(void)
    {
    default:
    case NO_PERSONALITY:
-         STRNCPY(current_calendar_web_page, "/personality.shtml", sizeof(current_calendar_web_page));    
+         //STRNCPY(current_calendar_web_page, "/personality.shtml", sizeof(current_calendar_web_page));  
+         current_calendar_web_page = "/personality.shtml";  
          break;
    case SPRINKLER_USURPER:
          if (sys->use_monday_as_week_start)
          {
-            STRNCPY(current_calendar_web_page, "/landscape_monday.shtml", sizeof(current_calendar_web_page));            
+            //STRNCPY(current_calendar_web_page, "/landscape_monday.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/landscape_monday.shtml";             
          }
          else
          {
-            STRNCPY(current_calendar_web_page, "/landscape.shtml", sizeof(current_calendar_web_page)); 
+            //STRNCPY(current_calendar_web_page, "/landscape.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/landscape.shtml";  
          }
          break;
    case SPRINKLER_CONTROLLER:
          if (sys->use_monday_as_week_start)
          {
-            STRNCPY(current_calendar_web_page, "/zm_landscape.shtml", sizeof(current_calendar_web_page)); 
+            //STRNCPY(current_calendar_web_page, "/zm_landscape.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/zm_landscape.shtml";  
          }
          else
          {
-            STRNCPY(current_calendar_web_page, "/zs_landscape.shtml", sizeof(current_calendar_web_page)); 
+            //STRNCPY(current_calendar_web_page, "/zs_landscape.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/zs_landscape.shtml";  
          }
          break;                
    case LED_STRIP_CONTROLLER:
-         STRNCPY(current_calendar_web_page, "/led_controller.shtml", sizeof(current_calendar_web_page)); 
+         //STRNCPY(current_calendar_web_page, "/led_controller.shtml", sizeof(current_calendar_web_page));
+         current_calendar_web_page = "/led_controller.shtml";  
          break;
    case HVAC_THERMOSTAT:
          if (sys->use_monday_as_week_start)
          {
-            STRNCPY(current_calendar_web_page, "/tm_thermostat.shtml", sizeof(current_calendar_web_page));           
+            //STRNCPY(current_calendar_web_page, "/tm_thermostat.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/tm_thermostat.shtml";            
          }
          else
          {
-            STRNCPY(current_calendar_web_page, "/ts_thermostat.shtml", sizeof(current_calendar_web_page)); 
+            //STRNCPY(current_calendar_web_page, "/ts_thermostat.shtml", sizeof(current_calendar_web_page));
+            current_calendar_web_page = "/ts_thermostat.shtml";  
          }         
          break;         
    }
