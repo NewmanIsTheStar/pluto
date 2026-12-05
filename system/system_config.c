@@ -45,7 +45,7 @@ void syscfg_blank_to_v1(void *previous_config)
     sys->version = 1;
 
     // personality
-    sys->personality = HOME_CONTROLLER;
+    sys->personality = NO_PERSONALITY;
 
     // network
     STRNCPY(sys->wifi_country, "World Wide", sizeof(sys->wifi_country));      

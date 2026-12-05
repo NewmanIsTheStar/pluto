@@ -119,7 +119,7 @@ int initialize_relay_gpio(int gpio_number)
  */
 inline bool gpio_valid(int gpio_number)
 {
-    return ((gpio_number >= 0) && (gpio_number < MAX_GPIO));
+    return ((gpio_number >= 0) && (gpio_number <= MAX_GPIO));
 }
 
 
