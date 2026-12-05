@@ -403,13 +403,71 @@ int get_int_with_tenths_from_string(char *value_string)
 
     new_value = whole_part*10 + tenths_part;  
     
-    if (new_value == 662)
-    {
-        printf("AHHHHHHHGGGGGG!!!!\n");
-    }
-
     return(new_value);
 }
+
+/*!
+ * \brief convert string to integer
+ *
+ * \param[in]  value_string string containing integer, empty or a single dash
+ * \param[in]  extracted_value the integer value found in the string
+ * 
+ * \return 0 on success
+ */
+int extract_int_from_string(char *value_string, int *extracted_value)
+{
+    int err = -1;
+    long value; 
+    char *endptr;
+
+    // special case: blank or a lone dash mean -1 (undefined)
+    if ((value_string[0]== 0) || ((value_string[0] == '-') && value_string[1]== 0))
+    {
+        *extracted_value = -1;
+        return(0);
+    }
+
+    errno = 0;
+    value = strtol(value_string, &endptr, 10);    
+
+    if (endptr == value_string) 
+    {
+        //printf("Error: No digits were found.\n");
+        err = -2;
+    } 
+    else if (errno == ERANGE && (value == LONG_MAX || value == LONG_MIN))
+    {
+        //printf("Error: Number out of range (overflow/underflow).\n");
+        err = -3;
+    } 
+    else if (*endptr != '\0') 
+    {
+        //printf("Partial match: %ld (stopped at '%s')\n", value, endptr);
+        
+        err = 0;
+    } else 
+    {
+        //printf("Success: %ld\n", value);
+        err = 0;
+    }    
+
+    if (!err)
+    {
+        if ((value > INT_MAX) || (value < INT_MIN)) 
+        {
+            // int overflow
+            err = -4;
+        }
+        else
+        {
+            // success
+            *extracted_value = (int)value;
+        }
+    }
+
+    return(err);
+}
+
 
 /*!
  * \brief print list of gpio pins with specified state

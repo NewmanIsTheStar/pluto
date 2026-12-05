@@ -33,6 +33,7 @@ void to_lowercase(char *str);
 int get_int_with_tenths_from_string(char *value_string);
 int print_gpio_pins_matching_default(char *buffer, int len, GPIO_DEFAULT_T gpio_default);
 void print_heap_statistics(void);
+int extract_int_from_string(char *value_string, int *extracted_value);
 
 
 // utility_socket.c
