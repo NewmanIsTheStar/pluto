@@ -25,47 +25,22 @@ extern SYS_WEB_VARIABLES_T sys_web;
  * 
  * \return 0 on success, non-zero on failure
  */
-int initialize_relay_gpio(int gpio_number)
+int initialize_relay_gpio(int gpio_number)   //TODO: either generalize or move to sprinkler application specific file
 {
     int err = -1;
 
-    switch(gpio_number)
+    if ((gpio_number >= 0) && (gpio_number <= MAX_GPIO))
     {
-    //case 0:  // UART used while debugging 
-    //case 1:  // UART used while debugging
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    case 14:
-    case 15:
-    case 16:
-    case 17:
-    case 18:
-    case 19:
-    case 20:
-    case 21:
-    case 22:
-    case 26:
-    case 27:
-    case 28:
         gpio_init(gpio_number);
         gpio_set_dir(gpio_number, GPIO_OUT); 
-        err = 0;  
-        break;
-    default:
+        err = 0;          
+    }
+    else
+    {
         printf("Rejected attempt to initialize invalid GPIO (%d).\n", gpio_number);
         err = -2;
-        break;
     }
+
     return(err);
 }
 
