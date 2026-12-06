@@ -297,8 +297,14 @@ static void execute_shell_command(const char* cmd)
         shell_printf_nb("ping    - check ip connectivity\n");
         shell_printf_nb("rm      - remove file\n");
         shell_printf_nb("run     - execute a basic script\n");
-        shell_printf_nb("uptime  - time since boot\n");    
+        shell_printf_nb("uptime  - time since boot\n");   
+        shell_printf_nb("reboot  - reset cpu and restart applicaton\n");           
     }
+    else if (strncmp(cmd, "reboot", 5) == 0)
+    {
+        pico_send_async_text("Rebooting...\n");        
+        pluto_application_restart(REBOOT_USER_REQUEST);
+    }     
     else if (strncmp(cmd, "ping ", 5) == 0)
     {        
         shell_queue_ping((char *)cmd+5);
@@ -855,6 +861,7 @@ void shell_print_string(const char* text)
 {
     int retry = 0;
     bool complete = false;
+    static int stall_count = 0;
 
     if (text == NULL) return;
     if (!client_connected) return;
@@ -877,12 +884,22 @@ void shell_print_string(const char* text)
             // Instantly verify if a browser connection is waiting to take this item
             check_and_flush_queue();
             complete = true;
-            cyw43_arch_lwip_end();            
+            cyw43_arch_lwip_end();  
+
+            stall_count = 0;            
         } else
         {
             // Optional: Log an internal overflow drop event error here if buffer size isn't deep enough
             cyw43_arch_lwip_end();
             SLEEP_MS(10);
+
+            if (stall_count++ > 1000)
+            {
+                // multiple sequential stalls indicate client disconnected
+                client_connected = false;
+                stall_count = 0;                
+            }
+
         }
 
         //cyw43_arch_lwip_end(); DANGER! Make sure we always release the lock!!!
@@ -904,6 +921,7 @@ void shell_printf(const char *format, ...)
     va_list args;
     int retry = 0;
     bool complete = false;
+    static int stall_count = 0;
 
     if (format == NULL) return;
     if (!client_connected) return;
@@ -931,13 +949,22 @@ void shell_printf(const char *format, ...)
             // Instantly verify if a browser connection is waiting to take this item
             check_and_flush_queue();
             complete = true;
-            cyw43_arch_lwip_end();            
+            cyw43_arch_lwip_end();   
+
+            stall_count = 0;                         
         } 
         else
         {
             // Optional: Log an internal overflow drop event error here if buffer size isn't deep enough
             cyw43_arch_lwip_end();
             SLEEP_MS(10);
+
+            if (stall_count++ > 1000)
+            {
+                // multiple sequential stalls indicate client disconnected
+                client_connected = false;
+                stall_count = 0;   
+            }            
         }
 
         //cyw43_arch_lwip_end(); DANGER! Make sure we always release the lock!!!

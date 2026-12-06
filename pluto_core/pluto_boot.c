@@ -94,8 +94,8 @@ int pluto_boot_setup(u_int32_t exe_flash_offset, char *exe_linker_start_addr)
  *         This function may be executed under several different conditions so be careful in modifying it.
  *         In a typical boot it will run twice.
  *             1. The copy of this function in the first sector of flash will run.  It will scan flash
- *                to find the file "boot.txt" and look for an executable file name.  It will then 
- *                scan flash to find that file.   Once the location of that file is found its memory 
+ *                to find the file "boot.txt" and look inside for an executable filename.  It will then 
+ *                scan flash to find that executable file. Once the location of that file is found its memory 
  *                location is loaded into the scratch registers, memory is remapped and execution
  *                jumps into the executable at that location; now running in remapped or "virtual" memory.
  *             2. The copy of this function at start of the executable we jumped to will then execute.  
@@ -103,8 +103,9 @@ int pluto_boot_setup(u_int32_t exe_flash_offset, char *exe_linker_start_addr)
  *                the code that we intend to execute, update the scratch registers and then return from
  *                this function so that the rest of the application can execute. 
  *          This function also handles booting an image by setting the scratch registers and then performing 
- *          a CPU reset.   Failure to find the desired boot image will result in this function returning
- *          so that the application it is attached to will run (usually the first execuable in flash).  
+ *          a CPU reset.  This allows a trial boot without permatently altering boot.txt.   Failure to
+ *          find the desired boot image will result in this function returning  so that the application
+ *          it is attached to will run (usually the first execuable in flash).  
  * 
  * \param none
  *

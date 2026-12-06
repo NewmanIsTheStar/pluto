@@ -71,6 +71,8 @@ int pluto_initialize_uf2_buffer(void);
     "\r\n"
 #define HTTPC_REQ_11_PROXY_PORT_FORMAT(host, host_port, uri, srv_name) HTTPC_REQ_11_PROXY_PORT, host, host_port, uri, HTTPC_CLIENT_AGENT, srv_name
 
+#define DOWNLOAD_BUFFER_LEN 1600
+
 // extern variables
 extern SYS_WEB_VARIABLES_T sys_web;
 
@@ -333,7 +335,6 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     int retry;
     fd_set readset;
     struct timeval tv;  
-    char buffer[1600];           // TODO: move to heap
     int web_socket = -1;    
     int server_file_len = 0;
     int local_file_len = 0;
@@ -354,6 +355,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     bool verify_only = false;
     char *flash_data = NULL;
     int differences_found = 0;
+    char *buffer = NULL;
 
     switch(mode)
     {
@@ -401,10 +403,16 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     else 
     {
         shell_printf("download_file: URL parsing failed.\n");
-        return (-1);
+        return (EXIT_FAILURE);
     }
     
-
+    // allocate buffer
+    buffer = malloc(DOWNLOAD_BUFFER_LEN);
+    if (!buffer)
+    {
+        shell_printf("Download failed: insufficent RAM\n");
+        return(EXIT_FAILURE);
+    }
 
     // establish socket connection
     if (web_socket < 0) web_socket = establish_socket(host, 80, SOCK_STREAM);
@@ -412,9 +420,9 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     if(web_socket >= 0)
     {
         // create request
-        snprintf(buffer, sizeof(buffer), HTTPC_REQ_11_HOST_FORMAT(uri, host));
+        snprintf(buffer, DOWNLOAD_BUFFER_LEN, HTTPC_REQ_11_HOST_FORMAT(uri, host));
 
-        //hex_dump(buffer, strlen(buffer));
+        // hex_dump(buffer, strlen(buffer));
 
         // send a request
         wrote_bytes = send(web_socket, buffer, strlen(buffer), 0);
@@ -437,7 +445,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
 
                 if ((ret > 0) && FD_ISSET(web_socket, &readset))
                 {
-                    read_bytes = recv(web_socket, buffer, sizeof(buffer), 0);
+                    read_bytes = recv(web_socket, buffer, DOWNLOAD_BUFFER_LEN, 0);
                     if (read_bytes > 0)
                     {
                         //hex_dump(buffer, read_bytes);
@@ -481,8 +489,13 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
                                 {
                                     shell_printf("download_file: failed to open local file %s\n", filename);
                                     lwip_close(web_socket);
-                                    web_socket = -1;                                    
-                                    return 1; 
+                                    web_socket = -1;   
+                                    if (buffer)
+                                    {
+                                        free(buffer);  
+                                        buffer = NULL;
+                                    }                                
+                                    return(EXIT_FAILURE); 
                                 }
 
                                 // mmap file for direct memory access when verifying file
@@ -495,8 +508,13 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
                                         (close)(fd);
                                         fd = -1;
                                         lwip_close(web_socket);
-                                        web_socket = -1;                                        
-                                        return EXIT_FAILURE;
+                                        web_socket = -1; 
+                                        if (buffer)
+                                        {
+                                            free(buffer);  
+                                            buffer = NULL;
+                                        }                                                                                  
+                                        return(EXIT_FAILURE);
                                     }
                                 }                                
                             }
@@ -622,6 +640,13 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
 
         //shell_printf("UF2: blocks processed = %d blocked written = %d\n", uf2_blocks_processed, uf2_blocks_written);
     }
+
+    // deallocate buffer
+    if (buffer)
+    {
+        free(buffer);  
+        buffer = NULL;
+    } 
 
     return(err);
 }
