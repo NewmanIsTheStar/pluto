@@ -48,14 +48,13 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
     int grid_x = 0;
     int grid_y = 0;
     bool first_item_printed = false;
-    char gpio_list[192];
+    char temp_string[192];
     int schedule_slot;
     int schedule_relay;
     int app_handler_error_status = 0;
 
-    switch(iIndex) {
-
-        // *** system SSI start ***
+    switch(iIndex) 
+    {
         case SSI_time: // time
         {
             if(!get_timestamp(timestamp, sizeof(timestamp), false, false)) {
@@ -181,7 +180,14 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
         break;  
         case SSI_ltme: //ltme
         {
-            printed = get_local_time_string(pcInsert, iInsertLen);
+            if(!get_local_time_string(temp_string, sizeof(temp_string)))
+            {
+                printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);
+            }
+            else
+            {
+                printed = 0;
+            }
         }               
         break;
         case SSI_slog: //slog
@@ -355,42 +361,42 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
         break;
         case SSI_gpiou:
         {
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_UNINITIALIZED);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_UNINITIALIZED);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);
         }
         break;  
         case SSI_gpioif:
         {
 
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_INPUT_FLOATING);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_INPUT_FLOATING);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);
         
         }
         break; 
         case SSI_gpioih:
         {
                
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_INPUT_PULLED_HIGH);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_INPUT_PULLED_HIGH);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);
 
         }
         break;   
         case SSI_gpioil:
         {            
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_INPUT_PULLED_LOW);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);        
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_INPUT_PULLED_LOW);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);        
         }
         break;          
         case SSI_gpiooh:
         {               
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_OUTPUT_HIGH);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);        
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_OUTPUT_HIGH);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);        
         }
         break; 
         case SSI_gpiool:
         {              
-            print_gpio_pins_matching_default(gpio_list, sizeof(gpio_list), GP_OUTPUT_LOW);
-            printed = snprintf(pcInsert, iInsertLen, "%s", gpio_list);       
+            print_gpio_pins_matching_default(temp_string, sizeof(temp_string), GP_OUTPUT_LOW);
+            printed = snprintf(pcInsert, iInsertLen, "%s", temp_string);       
         }
         break;
         case SSI_macadr:                        
@@ -435,10 +441,6 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
             printed = snprintf(pcInsert, iInsertLen, "%f", sys->longitude); 
         }                        
         break; 
-
-        // *** system SSI end ***
-        /************************************************************************************************************************* */
-
         default:
         {
             printed = application_ssi_handler(iIndex, pcInsert, iInsertLen, connection_state, &app_handler_error_status);

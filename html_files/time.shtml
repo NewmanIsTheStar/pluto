@@ -83,11 +83,11 @@ body {
             <td><input type="checkbox" id="dsenable" name="dsenable" value="on" style="height:20px; width:20px; vertical-align: middle;" <!--#dlse-->></td>
           </tr>  
           <tr>
-            <td><label for="dsstart">Daylight Saving start:</label></td>
+            <td><label for="dsstart">Daylight Saving start</label></td>
             <td><input type="text" id="dsstart" name="dsstart" value="<!--#dss-->"></td>
           </tr> 
           <tr>
-            <td><label for="dsend">Daylight Saving end:</label></td>
+            <td><label for="dsend">Daylight Saving end</label></td>
             <td><input type="text" id="dsend" name="dsend" value="<!--#dse-->"></td>
           </tr>
           <tr>            
