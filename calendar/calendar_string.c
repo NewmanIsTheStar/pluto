@@ -554,9 +554,9 @@ SCHEDULE_QUERY_STATUS_LT get_next_irrigation_period(int *start_mow, int *end_mow
       {
          day_total_duration = 0;
 
-         for(potential_zone=0; potential_zone < cfg->zone_max; potential_zone++)
+         for(potential_zone=0; (potential_zone < cfg->zone_max) && (irrigate_now != SCHEDULE_NOW); potential_zone++)
          {
-            if (cfg->zone_enable[potential_zone])    //TODO: deal with zones set to zero duration and stop at start time for first zone with non-zero duration (don't slip to next zone)
+            if (cfg->zone_enable[potential_zone] && (cfg->zone_duration[potential_zone][day] > 0)) 
             {   
                candidate_start_mow = (day*HOURS_IN_DAY*MINUTES_IN_HOUR + cfg->day_start[day] + day_total_duration)%MINUTES_IN_WEEK;
                candidate_end_mow =   (candidate_start_mow + cfg->zone_duration[potential_zone][day])%MINUTES_IN_WEEK;
@@ -585,7 +585,7 @@ SCHEDULE_QUERY_STATUS_LT get_next_irrigation_period(int *start_mow, int *end_mow
                   *end_mow = candidate_end_mow;
                   *delay_mins = delta;
                   *zone = potential_zone;
-               }            
+               }
             }
          }
       }   
