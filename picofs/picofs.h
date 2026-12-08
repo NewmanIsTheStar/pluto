@@ -60,7 +60,8 @@
 #define FS_INVALID_FID (255)
 #define FS_MAX_SEQ (255)
 #define FS_MAX_FILE_DESCRIPTORS (8)
-#define FS_MAX_FILE_SIZE (FS_SIZE/2)
+#define FS_MAX_FILE_SIZE (FS_SIZE - 4*FS_SECTOR_SIZE)
+
 
 // mmap definitions
 #define PROT_NONE  (0)

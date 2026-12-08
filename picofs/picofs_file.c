@@ -260,7 +260,7 @@ int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
             ((t->file_size >= sizeof(FILE_TRAILER_T)) && (t->file_size < FS_MAX_FILE_SIZE)) &&
             ((t->crc == picofs_calculate_crc32(((const uint8_t *)(p + sizeof(FILE_TRAILER_T) - t->file_size)), t->file_size - sizeof(FILE_TRAILER_T)))))
         {
-            p = p - t->file_size;  
+            p = p - t->file_size; 
         }        
         else
         {

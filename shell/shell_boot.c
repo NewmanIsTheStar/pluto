@@ -73,7 +73,7 @@ int shell_do_boot(SM_GENERIC_FILE_T *msg)
         // for now we assume executable was linked to be loaded at the standard location (XIP_BASE)
         pluto_boot_setup((u_int32_t)map - FS_BASE, (char *)XIP_BASE);
 
-        shell_printf("boot file set to: %s @ %p\n", msg->filename, map);
+        shell_printf("boot: scratch registers prepared for one time boot of %s @ %p\n", msg->filename, map);
     }
     else
     {

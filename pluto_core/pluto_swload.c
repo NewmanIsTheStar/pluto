@@ -556,7 +556,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
                         }
                         else
                         {
-                            shell_printf("ABORT: missed header\n");
+                            shell_printf("download_file: ABORT: missed header\n");
                             err = -7;
                         }
                         
@@ -568,7 +568,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
                         //printf("TOTAL_READ = %d TOTAL_EXPECTED = %d\n", total_read, total_expected);
                         if (total_expected && (total_read >= total_expected))
                         {
-                            shell_printf("Download complete\n");
+                            shell_printf("Download complete: %d of %d bytes\n", total_expected, total_read);
                             break;
                         } 
                     }
@@ -610,7 +610,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     if (verify_only)
     {
         // close and unmap file
-        (close)(fd);
+        (close)(fd);          // TODO: why are we using wrapped function here and direct calls to picofs_close() everywhere else??!!!
 
         if (flash_data)
         {
@@ -638,7 +638,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
         picofs_close(fd);       // directly call picofs_close() bypassing the wrapper since we used picofs_open_download_file() rather than a standard open()
         picofs_release_fd(fd);  // as we are bypassing the wrapper me must release the file descriptor
 
-        //shell_printf("UF2: blocks processed = %d blocked written = %d\n", uf2_blocks_processed, uf2_blocks_written);
+        //shell_printf("UF2: blocks processed = %d blocks written = %d\n", uf2_blocks_processed, uf2_blocks_written);
     }
 
     // deallocate buffer

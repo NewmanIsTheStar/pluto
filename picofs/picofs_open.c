@@ -629,7 +629,7 @@ int picofs_open_download_file(const char *name, size_t known_size)
 
     if (!err)
     {
-        picofs_printf("picofs_open_download_file: set fd = %d to IN_USE = TRUE\n", fd);
+        //picofs_printf("picofs_open_download_file: set fd = %d to IN_USE = TRUE\n", fd);
         custom_fds[fd].in_use = true;
     }
     else

@@ -564,6 +564,8 @@ int picofs_purge_file_system(bool picofs_mutext_held)
 
     if (!err)
     {
+        picofs_printf("Attempting to free space in the file system\n");
+
         for(purge_phase=0; purge_phase < 2; purge_phase++)
         {
             picofs_printf("Phase %d\n", purge_phase);

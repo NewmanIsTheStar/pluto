@@ -124,6 +124,14 @@ int picofs_cache_realloc(int fd, size_t requested_size, uint8_t fill)
         return(-3);
     }
 
+    // check for attempt to create file larger than max file size
+    if (requested_size > FS_MAX_FILE_SIZE)
+    {
+        // reject the resize
+        picofs_printf("picofs: ERROR attempted to create a file larger than %d bytes.\n", FS_MAX_FILE_SIZE);
+        return(-6);
+    }  
+    
     // round up requested size to the nearest sector (4k)
     new_cache_size = ((requested_size + (4*1024))/(4*1024))*(4*1024); 
 
@@ -150,7 +158,7 @@ int picofs_cache_realloc(int fd, size_t requested_size, uint8_t fill)
                 custom_fds[fd].flash_reserved_end = custom_fds[fd].flash_reserved_start + flash_reservation_size;
                 custom_fds[fd].cache_offset = 0;
 
-                picofs_printf("picofs_cache_realloc:RESERVED FLASH: size = %d start = %08x end = %08x filename = %s\n", flash_reservation_size, custom_fds[fd].flash_reserved_start, custom_fds[fd].flash_reserved_end, custom_fds[fd].cache_trailer.name);            
+                //picofs_printf("picofs_cache_realloc:RESERVED FLASH: size = %d start = %08x end = %08x filename = %s\n", flash_reservation_size, custom_fds[fd].flash_reserved_start, custom_fds[fd].flash_reserved_end, custom_fds[fd].cache_trailer.name);            
 
                 // TODO: pass explicit parameter or set this bit externally for EXE files -- at present we presume large files (>16KB) are EXE
                 custom_fds[fd].file_status |= STS_EXECUTABLE;
@@ -290,7 +298,7 @@ int picofs_cache_convert_to_large_file(int fd, size_t offset, size_t flash_reser
         custom_fds[fd].flash_reserved_end = custom_fds[fd].flash_reserved_start + flash_reservation_size;
         custom_fds[fd].cache_offset = 0;
 
-        picofs_printf("picofs_cache_convert_to_large_file:RESERVED FLASH: size = %d start = %08x end = %08x filename = %s\n", flash_reservation_size, custom_fds[fd].flash_reserved_start, custom_fds[fd].flash_reserved_end, custom_fds[fd].cache_trailer.name);
+        //picofs_printf("picofs_cache_convert_to_large_file:RESERVED FLASH: size = %d start = %08x end = %08x filename = %s\n", flash_reservation_size, custom_fds[fd].flash_reserved_start, custom_fds[fd].flash_reserved_end, custom_fds[fd].cache_trailer.name);
         if (flash_alignment == PFS_ALIGN_BLOCK)
         {
             custom_fds[fd].file_status |= STS_EXECUTABLE;
