@@ -320,7 +320,7 @@ int picofs_fd_initialize(int fd, int flags, FILE_TRAILER_T *trailer)
  * \brief check if a file is already open  
  *
  * \param file_trailer pointer to file trailer
- * \param held_fid  fid of file that caller is trying to open exclusively 
+ * \param held_fd  fd that caller is trying to use to open the file exclusively 
  * \return nothing
  */
 bool picofs_file_in_use(FILE_TRAILER_T *file_trailer, int held_fd)

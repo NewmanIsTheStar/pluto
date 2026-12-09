@@ -194,7 +194,7 @@ int picofs_sync_file_regular(int fd, bool disable_purge)
             }
         }
 
-        if (!picofs_find_contiguous_free_area(custom_fds[fd].cache_trailer.file_size, &erased_area, &erased_area_size, false) && (err == 0))
+        if (!picofs_find_contiguous_free_area(custom_fds[fd].cache_trailer.file_size, &erased_area, &erased_area_size, PFS_ALIGN_PAGE) && (err == 0))
         {
             picofs_flash_program(erased_area, custom_fds[fd].cache, custom_fds[fd].cache_trailer.file_size + padding_len);
             err = 0;

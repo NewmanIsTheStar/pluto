@@ -150,7 +150,7 @@ int picofs_cache_realloc(int fd, size_t requested_size, uint8_t fill)
         new_cache_size = FS_FILE_CACHE_MIN;
 
         // reserve flash and make 64K aligned [for now we assume all large files are executable but this should be a passed parameter in future]
-        if (!picofs_find_contiguous_free_area(flash_reservation_size, &(custom_fds[fd].flash_reserved_start), &actual_reservation_size, true))
+        if (!picofs_find_contiguous_free_area(flash_reservation_size, &(custom_fds[fd].flash_reserved_start), &actual_reservation_size, PFS_ALIGN_BLOCK))
         {
             // sanity check
             if ((actual_reservation_size >= flash_reservation_size) && ((char *)custom_fds[fd].flash_reserved_start >= FS_START) && ((char *)custom_fds[fd].flash_reserved_start < FS_END))

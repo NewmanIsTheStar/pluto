@@ -25,6 +25,7 @@ extern FILE_TEST_T test_filesystem[FS_TEST_ROWS];
 //static variables
 FILE_STATUS_T consoldation_files[FS_NUM_FID]; 
 
+// TODO: need to carefully handle open files!  Either they cannot be consolidated or when need to fix any open write descriptors after moving the file.
 
 /*!
  * \brief consolidate all files in the file system into a sequential block
@@ -94,7 +95,7 @@ int picofs_consolidate_all_files_in_flash(void)
         picofs_printf("\nTotal size    %08d\n", size_files);
         picofs_printf("Remnants size %08d\n", size_files_plus_remnants - size_files);
 
-        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, false)?"NO":"YES");
+        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR)?"NO":"YES");
 
         // picofs_printf("consolidation_area = %p\n", consolidation_area);
 
@@ -103,7 +104,7 @@ int picofs_consolidate_all_files_in_flash(void)
             picofs_printf("picofs: attempt to free up space by erasing obsolete blocks\n");
             picofs_purge_file_system(true);
 
-            if (picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, false))
+            if (picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR))
             {
                 picofs_printf("After erasure, we still have insufficent space to consolidate.  --ABORT--\n"); 
 

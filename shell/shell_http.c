@@ -699,7 +699,7 @@ err_t httpd_post_begin(void *connection, const char *uri, const char *http_reque
         return ERR_OK;
     }
 
-    if (strcmp(uri, "/save_ascii.cgi") == 0) 
+    if (strcmp(uri, "/cgi_save_ascii.shtml") == 0) 
     {
         // clear old working workspace before accepting new streaming content
         memset(ASCII_HEADER_SIZE + ascii_ram_buffer, 0, sizeof(ascii_ram_buffer) - ASCII_HEADER_SIZE);
