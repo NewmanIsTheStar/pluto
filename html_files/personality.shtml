@@ -61,11 +61,11 @@ body {
       <label for="personalitycurrent">Current Personality is <b><!--#pernme--></b></label><br><br>
       <label for="personalitychange">Change Personality using the drop down list</label><br>
       <select name="pertyp" id="pertyp" style="font-size: 28px;">
-        <!-- <option value="0">Sprinkler Usurper</option> -->
-        <!-- option value="1">Sprinkler Controller</option> -->
-        <!-- <option value="2">LED Controller</option>  -->
+        <option value="0">Sprinkler Usurper</option>
+        <option value="1">Sprinkler Controller</option>
+        <option value="2">LED Controller</option> 
         <option value="3">HVAC Thermostat</option>  
-        <!-- <option value="4">Home Controller</option>        -->
+        <option value="4">Home Controller</option>       
         <option value="4294967295">No personality</option>        
       </select>                                       
       <br><br><br>
