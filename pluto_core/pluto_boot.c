@@ -257,36 +257,66 @@ int pluto_boot_strcmp(char *str_a, char *str_b)
 int pluto_boot_find_file(char *filename, FILE_TRAILER_T **trailer)
 {
     int err = -1;
-    int i;
+    int i, pass;
     char * p;
     FILE_TRAILER_T *t = NULL;
-    u8_t best_sequence = 0;
+    u8_t best_fid = FS_NUM_FID;
     uint32_t calculated_crc = 0;
+    char best_sequence[256];  // indexed by fid, we store the highest sequence for every file named "boot.tx"
 
-    // find file called "boot"
-    for(p=FS_START+sizeof(FILE_TRAILER_T); p < FS_END; p++)
+    // clear best sequence array
+    memset(best_sequence, 0, sizeof(best_sequence));
+
+    // two passes required in case best fid is found to be a deleted file near the end of the first pass
+    for(pass=0; pass < 2; pass++)
     {
-        if ((p[0] == 'p') && (p[1] == 'f') && (p[2] == 's') && (p[3] == 0))
+        // find file called "boot"
+        for(p=FS_START; p < FS_END; p++)
         {
-            t = (FILE_TRAILER_T *)p;
-
-            if ((t->picofs_version == FS_VERION) &&
-                !(t->file_status & STS_DELETED) &&
-                (!pluto_boot_strcmp(filename, t->name)) &&
-                (t->file_sequence >= best_sequence))               //TODO: handle deleted files including rollover, could be multiple FIDs which we are not checking!
+            if ((p[0] == 'p') && (p[1] == 'f') && (p[2] == 's') && (p[3] == 0))
             {
-                // calculate crc
-                calculated_crc = pluto_boot_software_crc32(p + sizeof(FILE_TRAILER_T) - t->file_size, t->file_size - sizeof(FILE_TRAILER_T));
+                t = (FILE_TRAILER_T *)p;
 
-                // check if file crc is correct
-                if (calculated_crc == t->crc)
+                if ((t->picofs_version == FS_VERION) &&
+                    (best_sequence[t->file_id] == 0) &&
+                    (best_sequence[t->file_id] != FS_MAX_SEQ) &&
+                    (pluto_boot_strcmp(filename, t->name) || (t->file_status & STS_DELETED)))
                 {
-                    best_sequence = t->file_sequence;
-                    *trailer = t;
-                    err = 0;
+                    // invalidate this fid because it has the wrong name or is deleted
+                    best_sequence[t->file_id] = FS_MAX_SEQ;
+
+                    if (best_fid == t->file_id)
+                    {
+                        best_fid = FS_NUM_FID;
+                    }
                 }
+                else if ((t->picofs_version == FS_VERION) &&
+                        (!(t->file_status & STS_DELETED)) &&
+                        (best_sequence[t->file_id] != FS_MAX_SEQ) &&
+                        (!pluto_boot_strcmp(filename, t->name)) &&
+                        (t->file_sequence >= best_sequence[t->file_id])) 
+                {
+                    // record highest sequence for each FID matching the name
+                    best_sequence[t->file_id] = t->file_sequence;
+
+                    // calculate crc
+                    calculated_crc = pluto_boot_software_crc32(p + sizeof(FILE_TRAILER_T) - t->file_size, t->file_size - sizeof(FILE_TRAILER_T)); 
+
+                    // check if file crc is correct
+                    if (calculated_crc == t->crc)
+                    {
+                        best_fid = t->file_id;
+                        *trailer = t;
+                    }
+                } 
             }
         }
+
+        if (best_fid < FS_NUM_FID)
+        {
+            err = 0;
+            break;
+        }        
     }
 
     return(err);
@@ -313,6 +343,7 @@ int pluto_find_boot_image(uint32_t *physical_flash_offset)
     char *exe = NULL;
     char exe_filename[16];
     char *boot_text = NULL;
+    
 
     // for boot.txt file
     if (!pluto_boot_find_file("boot.txt", &boot_trailer) && boot_trailer)
@@ -324,7 +355,7 @@ int pluto_find_boot_image(uint32_t *physical_flash_offset)
         {
             exe_filename[i] = boot_text[i];
 
-            if ((exe_filename[i] == '\n') || (i > (boot_trailer->file_size - sizeof(FILE_TRAILER_T))))
+            if ((exe_filename[i] == '\n') || (i >= (boot_trailer->file_size - sizeof(FILE_TRAILER_T))))
             {
                 exe_filename[i] = 0;
                 break;

@@ -53,11 +53,13 @@ int picofs_consolidate_all_files_in_flash(void)
     {
         memset(consoldation_files, 0, sizeof(consoldation_files));
 
+        // create list of the latest version of each file including deletions
         while(!picofs_iter_next_file(&current, false))
         {
             if (current)
             {
-                if (!(current->file_status & STS_EXECUTABLE))          //TODO: exlude DELETED files too?
+                if ((!(current->file_status & STS_EXECUTABLE)) &&         
+                    (!picofs_file_in_use(consoldation_files[i].trailer, FS_INVALID_FILE_DESCRIPTOR)))
                 {
                     consoldation_files[current->file_id].valid = true;
                     num_files++;
@@ -95,7 +97,7 @@ int picofs_consolidate_all_files_in_flash(void)
         picofs_printf("\nTotal size    %08d\n", size_files);
         picofs_printf("Remnants size %08d\n", size_files_plus_remnants - size_files);
 
-        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR)?"NO":"YES");
+        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files_plus_remnants, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR)?"NO":"YES");
 
         // picofs_printf("consolidation_area = %p\n", consolidation_area);
 
@@ -104,9 +106,10 @@ int picofs_consolidate_all_files_in_flash(void)
             picofs_printf("picofs: attempt to free up space by erasing obsolete blocks\n");
             picofs_purge_file_system(true);
 
-            if (picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR))
+            if (picofs_find_contiguous_free_area(size_files_plus_remnants, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR))
             {
                 picofs_printf("After erasure, we still have insufficent space to consolidate.  --ABORT--\n"); 
+                consolidation_area = NULL;
 
                 //TODO: try asking for less space and try packing files in reverse order (smallest first) or dropping large files
             }
@@ -308,11 +311,13 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
     memset(consoldation_files, 0, sizeof(consoldation_files));
     memset(buffer, FS_ERASED_CELL_VALUE, len); 
 
+    // create list of the latest version of each file including deletions
     while(!picofs_iter_next_file(&current, false))
     {
         if (current)
         {
-            if (!(current->file_status & STS_EXECUTABLE))  //TODO: Shouldn't we be excluding DELETED files here?!!  The in flash function does, and we exclude deleted files from the size estimate below
+            if (!(current->file_status & STS_EXECUTABLE) &&
+                (!picofs_file_in_use(consoldation_files[i].trailer, FS_INVALID_FILE_DESCRIPTOR)))  
             {
                 consoldation_files[current->file_id].valid = true;
                 num_files++;
