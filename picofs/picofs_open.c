@@ -325,14 +325,14 @@ int picofs_fd_initialize(int fd, int flags, FILE_TRAILER_T *trailer)
  */
 bool picofs_file_in_use(FILE_TRAILER_T *file_trailer, int held_fd)
 {
-    int i;
+    int fd;
     bool in_use = false;
 
-    for(i=0; i < FS_MAX_FILE_DESCRIPTORS; i++)
+    for(fd=0; fd < FS_MAX_FILE_DESCRIPTORS; fd++)
     {
-        if (i != held_fd)  // don't contend with ourself!
+        if (fd != held_fd)  // don't contend with ourself!
         {
-            if (file_trailer && (((FILE_TRAILER_T *)file_trailer)->file_id == custom_fds[i].flash_file_trailer->file_id) && custom_fds[i].in_use)        
+            if (file_trailer && (((FILE_TRAILER_T *)file_trailer)->file_id == custom_fds[fd].flash_file_trailer->file_id) && custom_fds[fd].in_use)        
             {
                 in_use= true;
                 break;

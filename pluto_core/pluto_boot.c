@@ -262,7 +262,7 @@ int pluto_boot_find_file(char *filename, FILE_TRAILER_T **trailer)
     FILE_TRAILER_T *t = NULL;
     u8_t best_fid = FS_NUM_FID;
     uint32_t calculated_crc = 0;
-    char best_sequence[256];  // indexed by fid, we store the highest sequence for every file named "boot.tx"
+    char best_sequence[256];  // indexed by fid, the highest sequence for every file named "boot.tx"
 
     // clear best sequence array
     memset(best_sequence, 0, sizeof(best_sequence));

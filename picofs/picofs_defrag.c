@@ -39,11 +39,9 @@ FILE_STATUS_T consoldation_files[FS_NUM_FID];
 int picofs_consolidate_all_files_in_flash(void)
 {
     int err = -1;
-    int i;
+    int i,j;
     FILE_TRAILER_T *current = NULL;
-    int num_files = 0;
     int size_files = 0;
-    int size_files_plus_remnants = 0;  // remnants include deleted files and old versions of files that are no longer visible but are taking up space in flash
     uint8_t *consolidation_area = NULL;
     size_t consolidation_area_size = 0;
     int total_written = 0;
@@ -58,12 +56,19 @@ int picofs_consolidate_all_files_in_flash(void)
         {
             if (current)
             {
+                if (current->file_id == 18)
+                {
+                    picofs_printf("crazy found in flash\n");
+
+                    picofs_printf("crazy in use = %d\n", picofs_file_in_use(current, FS_INVALID_FILE_DESCRIPTOR));
+                } 
+
+
                 if ((!(current->file_status & STS_EXECUTABLE)) &&         
-                    (!picofs_file_in_use(consoldation_files[i].trailer, FS_INVALID_FILE_DESCRIPTOR)))
+                    (!picofs_file_in_use(current, FS_INVALID_FILE_DESCRIPTOR)))
                 {
                     consoldation_files[current->file_id].valid = true;
-                    num_files++;
-                    size_files_plus_remnants += current->file_size;
+                    if (current->file_id == 18) picofs_printf("crazy true\n");
 
                     if (current->file_sequence >= consoldation_files[current->file_id].trailer->file_sequence) 
                     {
@@ -78,42 +83,44 @@ int picofs_consolidate_all_files_in_flash(void)
             }
         }
 
-        qsort(consoldation_files, NUM_ROWS(consoldation_files), sizeof(FILE_STATUS_T), picofs_descending_size_compare);
-
-        if (num_files)
-        {
-                picofs_printf("Size\t\tFID\tSEQ\tName\n");
-        }
-
+        // purge deleted files at risk of rollover and compute space required for consolidated files
         for (i=0; i<FS_NUM_FID; i++)
         {
-            if (consoldation_files[i].valid && !(consoldation_files[i].trailer->file_status & STS_DELETED))
+            if (consoldation_files[i].valid)
             {
-                picofs_printf("%08d\t%d\t%d\t%s\n", consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->file_id, consoldation_files[i].trailer->file_sequence, consoldation_files[i].trailer->name);
-                size_files += consoldation_files[i].trailer->file_size;
+                // check for deleted file that is running out of sequence numbers
+                if ((consoldation_files[i].trailer->file_status & STS_DELETED) && (consoldation_files[i].trailer->file_sequence > (FS_MAX_SEQ-2)))
+                {
+                    // remove this deleted file from consolidation list
+                    consoldation_files[i].valid = false;
+                    if (consoldation_files[i].trailer->file_id == 18) picofs_printf("crazy false\n");
+                }
+                else
+                {
+                    size_files += consoldation_files[i].trailer->file_size;
+                }                
             }
         }
 
-        picofs_printf("\nTotal size    %08d\n", size_files);
-        picofs_printf("Remnants size %08d\n", size_files_plus_remnants - size_files);
-
-        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files_plus_remnants, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR)?"NO":"YES");
-
-        // picofs_printf("consolidation_area = %p\n", consolidation_area);
+        // find free flash to store the consolidated files
+        picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR);
 
         if (!consolidation_area)
         {
             picofs_printf("picofs: attempt to free up space by erasing obsolete blocks\n");
             picofs_purge_file_system(true);
 
-            if (picofs_find_contiguous_free_area(size_files_plus_remnants, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR))
+            if (picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR))
             {
-                picofs_printf("After erasure, we still have insufficent space to consolidate.  --ABORT--\n"); 
+                picofs_printf("After erasure, we still have insufficent space to consolidate.  --DEFRAG ABORTED--\n"); 
                 consolidation_area = NULL;
 
                 //TODO: try asking for less space and try packing files in reverse order (smallest first) or dropping large files
             }
         }
+
+        // sort list by size
+        qsort(consoldation_files, NUM_ROWS(consoldation_files), sizeof(FILE_STATUS_T), picofs_descending_size_compare);
 
         total_written = 0;
 
@@ -123,7 +130,7 @@ int picofs_consolidate_all_files_in_flash(void)
             {
                 if (consoldation_files[i].valid && consoldation_files[i].trailer)
                 {
-                    picofs_printf("copying...\n");
+                    //picofs_printf("copying...\n");
                     //hex_dump((uint8_t *)((char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size), consoldation_files[i].trailer->file_size);
                     //memcpy(consolidation_area + total_written, (char *)picofs_metrics[i].trailer + sizeof(FILE_TRAILER_T) - picofs_metrics[i].trailer->file_size, picofs_metrics[i].trailer->file_size);
                     
@@ -138,7 +145,7 @@ int picofs_consolidate_all_files_in_flash(void)
                     picofs_append_to_flash(consolidation_area, size_files, (char *)&modified_trailer, sizeof(FILE_TRAILER_T));
                     
                     total_written += consoldation_files[i].trailer->file_size;
-                    picofs_printf("picofs: consolidated file: %s %d bytes\n", consoldation_files[i].trailer->name, consoldation_files[i].trailer->file_size);
+                    picofs_printf("picofs: consolidated file: %d bytes\t\t%s\n", consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->name);
 
                     // check for FID rollover
                     if (modified_trailer.file_id != consoldation_files[i].trailer->file_id)
@@ -159,7 +166,7 @@ int picofs_consolidate_all_files_in_flash(void)
         
                             total_written += sizeof(FILE_TRAILER_T);    
                             
-                            picofs_printf("Deleted inline name = %s FID = %d\n", modified_trailer.name, modified_trailer.file_sequence);
+                            picofs_printf("Rollover: deleted inline name = %s FID = %d\n", modified_trailer.name, modified_trailer.file_sequence);
                         }
                         else
                         {
@@ -168,9 +175,17 @@ int picofs_consolidate_all_files_in_flash(void)
                     }
                 }
 
-                if(total_written >= size_files)
+                if(total_written >= size_files/*consolidation_area_size*/)  // TODO: use consolidation_area_size for all appends and this test 
                 {
                     picofs_printf("picofs: consolidate: reached total consolidated size of %d bytes @ FID %d\n", size_files, consoldation_files[i].trailer->file_id);
+
+                    for(j=i+1; j<FS_NUM_FID; j++)
+                    {
+                        if (consoldation_files[j].valid && consoldation_files[j].trailer)
+                        {
+                            picofs_printf("picofs: NOT consolidating: %s\n", consoldation_files[j].trailer->name);
+                        }
+                    }
                     break;
                 }
             }
@@ -179,6 +194,7 @@ int picofs_consolidate_all_files_in_flash(void)
             picofs_append_to_flash(NULL, 0, NULL, 0);
 
             // find and delete all duplicates created by rollovers that could not be handled during consolidation
+            // note: since we sorted the array i is no longer equivalent to fid
             for (i=0; i<FS_NUM_FID; i++)
             {        
                 if ((consoldation_files[i].valid) && (consoldation_files[i].trailer) && (consoldation_files[i].pending_deletion))
@@ -213,18 +229,12 @@ int picofs_append_to_flash(char *dst, size_t dst_len, char *src, size_t src_len)
     static size_t total_bytes = 0;
     int src_index = 0;
 
-    if (!dst)
-    {
-        picofs_printf("NULL dst indicating flush page buffer\n");
-    }
-    else if (((int)(dst - FS_START))%256)
+
+    if (dst && (((int)(dst - FS_START))%256))
     {
         picofs_printf("MASSIVE ERROR! Consolidaton area is not page aligned %p\n", dst);
     }
-    else
-    {
-        picofs_printf("Good consolidation area %p\n", dst);
-    }
+
 
     if (dst && (dst != current_destination))
     {
@@ -302,9 +312,7 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
     int err = -1;
     int i;
     FILE_TRAILER_T *current = NULL;
-    int num_files = 0;
     int size_files = 0;
-    int size_files_plus_remnants = 0;  // remnants include deleted files and old versions of files that are no longer visible but are taking up space in flash
     uint8_t *consolidation_area = NULL;
     int total_written = 0;
 
@@ -317,11 +325,9 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
         if (current)
         {
             if (!(current->file_status & STS_EXECUTABLE) &&
-                (!picofs_file_in_use(consoldation_files[i].trailer, FS_INVALID_FILE_DESCRIPTOR)))  
+                (!picofs_file_in_use(current, FS_INVALID_FILE_DESCRIPTOR)))  
             {
                 consoldation_files[current->file_id].valid = true;
-                num_files++;
-                size_files_plus_remnants += current->file_size;
 
                 if (current->file_sequence >= consoldation_files[current->file_id].trailer->file_sequence) 
                 {
@@ -336,24 +342,26 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
         }
     }
 
-    qsort(consoldation_files, NUM_ROWS(consoldation_files), sizeof(FILE_STATUS_T), picofs_descending_size_compare);
-
-    if (num_files)
-    {
-            //picofs_printf("Size\t\tFID\tSEQ\tName\n");
-    }
-
+    // purge deleted files at risk of rollover and compute space required for consolidated files
     for (i=0; i<FS_NUM_FID; i++)
     {
-        if (consoldation_files[i].valid && !(consoldation_files[i].trailer->file_status & STS_DELETED))
+        if (consoldation_files[i].valid)
         {
-            //picofs_printf("%08d\t%d\t%d\t%s\n", consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->file_id, consoldation_files[i].trailer->file_sequence, consoldation_files[i].trailer->name);
-            size_files += consoldation_files[i].trailer->file_size;
+            // check for deleted file that is running out of sequence numbers
+            if ((consoldation_files[i].trailer->file_status & STS_DELETED) && (consoldation_files[i].trailer->file_sequence > (FS_MAX_SEQ-2)))
+            {
+                // remove this deleted file from consolidation list
+                consoldation_files[i].valid = false;
+            }
+            else
+            {
+                size_files += consoldation_files[i].trailer->file_size;
+            }               
         }
     }
 
-    //picofs_printf("\nTotal size    %08d\n", size_files);
-    //picofs_printf("Remnants size %08d\n", size_files_plus_remnants - size_files);
+    // sort list by size
+    qsort(consoldation_files, NUM_ROWS(consoldation_files), sizeof(FILE_STATUS_T), picofs_descending_size_compare);
 
     total_written = 0;
     consolidation_area = buffer;
@@ -368,12 +376,9 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
                 (consoldation_files[i].trailer->file_sequence < (FS_MAX_SEQ-1)))
             {
                 // normal consolidation
-                //picofs_printf("copying...\n");
-                //hex_dump((uint8_t *)((char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size), consoldation_files[i].trailer->file_size);
                 memcpy(consolidation_area + total_written, (char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->file_size);
                 picofs_increment_sequence((FILE_TRAILER_T *)(consolidation_area + total_written + consoldation_files[i].trailer->file_size - sizeof(FILE_TRAILER_T)));
                 total_written += consoldation_files[i].trailer->file_size;
-                //picofs_printf("picofs: consolidated file: %s %d bytes\n", consoldation_files[i].trailer->name, consoldation_files[i].trailer->file_size);
             }
             else if ((consoldation_files[i].valid && consoldation_files[i].trailer) &&
                      ((consoldation_files[i].trailer->file_size + sizeof(FILE_TRAILER_T)) < (len - total_written)) &&
@@ -381,14 +386,11 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
                      (consoldation_files[i].trailer->file_sequence == (FS_MAX_SEQ-1)))
             {
                 // special case: consolidation with FID rollover, requires extra space for a trailer marking file deletion 
-                //picofs_printf("copying...\n");
-                //hex_dump((uint8_t *)((char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size), consoldation_files[i].trailer->file_size);
                 memcpy(consolidation_area + total_written, (char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->file_size);
                 if (!picofs_increment_sequence((FILE_TRAILER_T *)(consolidation_area + total_written + consoldation_files[i].trailer->file_size - sizeof(FILE_TRAILER_T))))
                 {
                     total_written += consoldation_files[i].trailer->file_size;
-                    //picofs_printf("picofs: consolidated file with FID rollover: %s %d bytes\n", consoldation_files[i].trailer->name, consoldation_files[i].trailer->file_size);
-
+                    
                     // append empty file marking the deletion of the old FID that had run out of sequence numbers
                     memcpy(consolidation_area + total_written, (char *)consoldation_files[i].trailer, sizeof(FILE_TRAILER_T));
                     ((FILE_TRAILER_T *)(consolidation_area + total_written))->file_status |= STS_DELETED;          // mark for deletion
@@ -397,28 +399,14 @@ int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_f
                     ((FILE_TRAILER_T *)(consolidation_area + total_written))->crc = 0;                             // CRC of an empty file is zero
                     total_written += sizeof(FILE_TRAILER_T);
                 }
-                else
-                {
-                    //picofs_printf("Skipped file for speculative consolidation because we ran out of FIDs to rollover a file with sequence 254\n");
-                }
             }            
-            else
-            {
-                if (consoldation_files[i].valid)
-                {
-                    //picofs_printf("Skipped file for speculative consolidation because: size %d vs %d | fid %d vs %d | ptr %p | seq %d\n", consoldation_files[i].trailer->file_size, (len - total_written), consoldation_files[i].trailer->file_id, exclude_fid, consoldation_files[i].trailer,  consoldation_files[i].trailer->file_sequence);
-                }
-            }
 
             if(total_written >= len)
             {
-                //picofs_printf("picofs: consolidate: reached total consolidated size of %d bytes @ FID %d\n", len, consoldation_files[i].trailer->file_id);
                 break;
             }
         }
     }
-
-    //picofs_printf("picofs: consolidation completed total size is %d bytes\n", total_written);
 
     return(0);
 }
