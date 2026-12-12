@@ -85,7 +85,7 @@
         // Word Dictionary (Baseline fallbacks until server populates them)
         let serverCommands = [
             'help', 'ip', 'ping', 'ls', 'cat', 'uptime', 'date',
-            'hd', 'rm', 'mv', 'cp', 'df', 'defrag', 'disk', 'cleanup', 'run'
+            'hd', 'rm', 'mv', 'cp', 'df', 'defrag', 'cleanup', 'run', 'exit'
         ]; 
         let matchingCommands = [];
         let completionIndex = 0;
@@ -251,6 +251,10 @@
                 }
                 
                 window.scrollTo(0, document.body.scrollHeight);
+
+                if (command.trim().toLowerCase() === "exit") {
+                    window.close();
+                }
 
                 if (command.startsWith("edit ")) {
                     const filename = command.substring(5).trim();
