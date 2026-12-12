@@ -13,8 +13,6 @@
 
 //prototypes
 
-
-
 // external variables
 extern PICOFS_FD_T custom_fds[FS_MAX_FILE_DESCRIPTORS];
 extern SemaphoreHandle_t picofs_mutex;
@@ -25,7 +23,6 @@ extern FILE_TEST_T test_filesystem[FS_TEST_ROWS];
 //static variables
 FILE_STATUS_T consoldation_files[FS_NUM_FID]; 
 
-// TODO: need to carefully handle open files!  Either they cannot be consolidated or when need to fix any open write descriptors after moving the file.
 
 /*!
  * \brief consolidate all files in the file system into a sequential block
@@ -56,19 +53,10 @@ int picofs_consolidate_all_files_in_flash(void)
         {
             if (current)
             {
-                if (current->file_id == 18)
-                {
-                    picofs_printf("crazy found in flash\n");
-
-                    picofs_printf("crazy in use = %d\n", picofs_file_in_use(current, FS_INVALID_FILE_DESCRIPTOR));
-                } 
-
-
                 if ((!(current->file_status & STS_EXECUTABLE)) &&         
                     (!picofs_file_in_use(current, FS_INVALID_FILE_DESCRIPTOR)))
                 {
                     consoldation_files[current->file_id].valid = true;
-                    if (current->file_id == 18) picofs_printf("crazy true\n");
 
                     if (current->file_sequence >= consoldation_files[current->file_id].trailer->file_sequence) 
                     {
@@ -93,7 +81,6 @@ int picofs_consolidate_all_files_in_flash(void)
                 {
                     // remove this deleted file from consolidation list
                     consoldation_files[i].valid = false;
-                    if (consoldation_files[i].trailer->file_id == 18) picofs_printf("crazy false\n");
                 }
                 else
                 {
@@ -129,11 +116,7 @@ int picofs_consolidate_all_files_in_flash(void)
             for(i=0; i<FS_NUM_FID; i++)
             {
                 if (consoldation_files[i].valid && consoldation_files[i].trailer)
-                {
-                    //picofs_printf("copying...\n");
-                    //hex_dump((uint8_t *)((char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size), consoldation_files[i].trailer->file_size);
-                    //memcpy(consolidation_area + total_written, (char *)picofs_metrics[i].trailer + sizeof(FILE_TRAILER_T) - picofs_metrics[i].trailer->file_size, picofs_metrics[i].trailer->file_size);
-                    
+                {             
                     // append file data and exclude trailer
                     picofs_append_to_flash(consolidation_area, size_files, (char *)consoldation_files[i].trailer + sizeof(FILE_TRAILER_T) - consoldation_files[i].trailer->file_size, consoldation_files[i].trailer->file_size - sizeof(FILE_TRAILER_T));
                     
@@ -157,10 +140,10 @@ int picofs_consolidate_all_files_in_flash(void)
 
                             // create empty file indicating the deletion of old fid
                             modified_trailer.file_id = consoldation_files[i].trailer->file_id;
-                            modified_trailer.file_sequence = FS_MAX_SEQ;
-                            modified_trailer.file_status |= STS_DELETED;    
-                            modified_trailer.file_size = sizeof(FILE_TRAILER_T);
-                            modified_trailer.crc = 0; //  CRC of an empty buffer is 0  NB crc covers data but not the trailer  
+                            modified_trailer.file_sequence = FS_MAX_SEQ;               // last sequence
+                            modified_trailer.file_status |= STS_DELETED;               // mark for deletion
+                            modified_trailer.file_size = sizeof(FILE_TRAILER_T);       // empty file
+                            modified_trailer.crc = 0;                                  // CRC of an empty file is zero  
 
                             picofs_append_to_flash(consolidation_area, size_files, (char *)&modified_trailer, sizeof(FILE_TRAILER_T));
         
@@ -251,7 +234,6 @@ int picofs_append_to_flash(char *dst, size_t dst_len, char *src, size_t src_len)
             if (++page_index == 256)
             {
                 // program page
-                //memcpy(dst+total_bytes, page_buffer, 256); 
                 picofs_flash_program(dst+total_bytes, page_buffer, 256); 
                 page_index = 0;
                 total_bytes += 256;               
@@ -268,7 +250,6 @@ int picofs_append_to_flash(char *dst, size_t dst_len, char *src, size_t src_len)
             if (++page_index == 256)
             {
                 // program page
-                //memcpy(dst+total_bytes, page_buffer, 256);
                 picofs_flash_program(dst+total_bytes, page_buffer, 256);  
                 page_index = 0;
                 total_bytes += 256;               
@@ -287,7 +268,6 @@ int picofs_append_to_flash(char *dst, size_t dst_len, char *src, size_t src_len)
             }
 
             // program page
-            //memcpy(current_destination + total_bytes, page_buffer, 256);
             picofs_flash_program(current_destination+total_bytes, page_buffer, 256); 
             page_index = 0;
             total_bytes += 256; 
