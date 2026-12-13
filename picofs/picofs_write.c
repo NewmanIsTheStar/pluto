@@ -27,7 +27,24 @@ int picofs_write(int fd, char *ptr, int len)
     int cache_index = 0;
     bool fully_cached = false;
 
-    if ((custom_fds[fd].data >= FLASH_SCAN_START) && (custom_fds[fd].data  < FLASH_SCAN_END))
+    if ((fd < 0) || (fd >= FS_MAX_FILE_DESCRIPTORS) || !custom_fds[fd].in_use || !(custom_fds[fd].flags & FWRITE))
+    {
+        errno = EBADF;
+        return(-1);
+    }
+
+    if (!ptr || (len < 0))
+    {
+        errno = EINVAL;
+        return(-1);
+    }
+
+    if (len == 0)
+    {
+        return(0);
+    }
+
+    if ((custom_fds[fd].data >= FLASH_SCAN_START) && (custom_fds[fd].data < FLASH_SCAN_END))
     {
         picofs_printf("picoFS: ABORT!!!  data pointer is pointing to flash %p\n", custom_fds[fd].data);
         return(-88);
@@ -116,34 +133,44 @@ int picofs_write(int fd, char *ptr, int len)
         }
     }
 
-    if (!err)
-    {
-        custom_fds[fd].data_offset += i; 
-        //picofs_printf("do = %d dl = %d cl = %d\n", custom_fds[fd].data_offset, custom_fds[fd].data_len, custom_fds[fd].cache_len);
+    // if (!err)
+    // {
+    //     custom_fds[fd].data_offset += i; 
+    //     //picofs_printf("do = %d dl = %d cl = %d\n", custom_fds[fd].data_offset, custom_fds[fd].data_len, custom_fds[fd].cache_len);
         
 
-        // check if write increased data length
+    //     // check if write increased data length
+    //     if (custom_fds[fd].data_offset > custom_fds[fd].data_len)
+    //     {
+    //         // increase data length to match offset 
+    //         custom_fds[fd].data_len = custom_fds[fd].data_offset;
+
+    //         // sanity check
+    //         if (picofs_cache_contains_entire_file(fd) && (custom_fds[fd].data_offset > custom_fds[fd].cache_len))
+    //         {
+    //             picofs_printf("picofs_write: Internal error. Data offset > Cache length of fully cached file\n");
+    //             custom_fds[fd].data_offset = custom_fds[fd].cache_len;
+    //             err = -12;
+    //         }
+    //     }
+    // }
+    // else
+    // {
+    //     // return the error code rather than bytes written
+    //     i = err;
+    // }
+
+    if (i > 0)
+    {
+        custom_fds[fd].data_offset += i;
         if (custom_fds[fd].data_offset > custom_fds[fd].data_len)
         {
-            // increase data length to match offset 
             custom_fds[fd].data_len = custom_fds[fd].data_offset;
-
-            // sanity check
-            if (picofs_cache_contains_entire_file(fd) && (custom_fds[fd].data_offset > custom_fds[fd].cache_len))
-            {
-                picofs_printf("picofs_write: Internal error. Data offset > Cache length of fully cached file\n");
-                custom_fds[fd].data_offset = custom_fds[fd].cache_len;
-                err = -12;
-            }
         }
-    }
-    else
-    {
-        // return the error code rather than bytes written
-        i = err;
+        return(i);
     }
 
-    return(i);
+    return(err ? err : 0);
 }
 
 

@@ -72,7 +72,7 @@ int pluto_write_uf2_block(int fd, const uf2_block_t *block)
 
             if (bytes_written != 256)
             {
-                printf("write failure @ %08x\n", target_offset);
+                printf("write failure @ %08x ERROR/BYTE_WRITTEN = %d\n", target_offset, bytes_written);
                 err = -2;
             }
         }

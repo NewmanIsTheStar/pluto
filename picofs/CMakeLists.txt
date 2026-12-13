@@ -55,4 +55,5 @@ target_link_options(picofs INTERFACE
     "-Wl,--wrap=ftruncate"
     "-Wl,--wrap=_ftruncate_r"  
     "-Wl,--wrap=access"   
+    "-Wl,--wrap=_fstat"         
 )

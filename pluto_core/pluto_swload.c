@@ -356,6 +356,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     char *flash_data = NULL;
     int differences_found = 0;
     char *buffer = NULL;
+    struct stat st;
 
     switch(mode)
     {
@@ -501,7 +502,24 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
                                 // mmap file for direct memory access when verifying file
                                 if (verify_only)
                                 {
-                                    flash_data = picofs_mmap(NULL, server_file_len, PROT_READ, MAP_SHARED, fd, 0);
+                                    // get file size
+                                    if (fstat(fd, &st) != 0 || st.st_size <= 0)
+                                    {
+                                        perror("download_file: unable to find file size\n");
+                                        (close)(fd);
+                                        fd = -1;
+                                        lwip_close(web_socket);
+                                        web_socket = -1; 
+                                        if (buffer)
+                                        {
+                                            free(buffer);  
+                                            buffer = NULL;
+                                        }                                                                                  
+                                        return(EXIT_FAILURE);
+                                    }                                  
+
+                                    // map the file
+                                    flash_data = picofs_mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd, 0);
                                     if (flash_data == MAP_FAILED) 
                                     {
                                         perror("download_file: Error mapping the file for direct memory access\n");
@@ -632,7 +650,7 @@ int download_file(char *url, DOWNLOAD_MODE_T mode)
     {
         if (file_error)
         {
-            shell_printf("downlaod aborted : file error\n");
+            shell_printf("download aborted : file error\n");
         }        
         // close the file
         picofs_close(fd);       // directly call picofs_close() bypassing the wrapper since we used picofs_open_download_file() rather than a standard open()

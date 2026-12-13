@@ -176,7 +176,7 @@ int picofs_list_files_by_size(void)
         {
             list_files[current->file_id].valid = true;
 
-            if (current->file_sequence >= list_files[current->file_id].trailer->file_sequence) 
+            if (!list_files[current->file_id].trailer || (current->file_sequence >= list_files[current->file_id].trailer->file_sequence)) 
             {
                 list_files[current->file_id].trailer = current;
             }
@@ -238,18 +238,16 @@ int picofs_metrics_name_compare(const void *a, const void *b)
  */
 int picofs_list_all_files_from_flash(char *filter, bool ignore_crc)
 {
-    int err = -1;
     int i;
     FILE_TRAILER_T *current = NULL;
     int num_files = 0;
     int size_files = 0;
     int size_files_plus_remnants = 0;  // remnants include deleted files and old versions of files that are no longer visible but are taking up space in flash
-    uint8_t *consolidation_area = NULL;
-    size_t consolidation_area_size = 0;
     uint32_t calculated_crc = 0;
     bool heading_printed = false;
     int first_sector = 0;
     int last_sector = 0;
+
 
     if (!ignore_crc) // well ordered list  -- will miss files if corrupted or partially deleted files are present
     {
@@ -263,7 +261,9 @@ int picofs_list_all_files_from_flash(char *filter, bool ignore_crc)
                 num_files++;
                 size_files_plus_remnants += current->file_size;
 
-                if (current->file_sequence >= list_files[current->file_id].trailer->file_sequence)
+                if (!list_files[current->file_id].trailer ||
+                    (current->file_sequence >= list_files[current->file_id].trailer->file_sequence))
+
                 {
                     list_files[current->file_id].trailer = current;
                 }
@@ -285,23 +285,21 @@ int picofs_list_all_files_from_flash(char *filter, bool ignore_crc)
 
         for (i=0; i<FS_NUM_FID; i++)
         {
-            if (list_files[i].valid && !(list_files[i].trailer->file_status & STS_DELETED))
+            if (list_files[i].valid && list_files[i].trailer && !(list_files[i].trailer->file_status & STS_DELETED))
             {
                 if ((!filter) || (filter[0] == 0) || picofs_wildcard_match(filter, list_files[i].trailer->name))
                 {
                     // calculate crc
                     calculated_crc = picofs_calculate_crc32(((const uint8_t *)(list_files[i].trailer)) + sizeof(FILE_TRAILER_T) - list_files[i].trailer->file_size, list_files[i].trailer->file_size - sizeof(FILE_TRAILER_T));
-                    picofs_printf("%08d\t%d\t%d\t%08x\t%08x\t%-16s%s\n", list_files[i].trailer->file_size, list_files[i].trailer->file_id, list_files[i].trailer->file_sequence, calculated_crc, list_files[i].trailer->crc, list_files[i].trailer->name, calculated_crc == list_files[i].trailer->crc?"":"*");
+                    picofs_printf("%08d\t%d\t%d\t%08x\t%08x\t%-16s%s\n", PICOFS_LOGICAL_DATA_LEN(list_files[i].trailer)/*list_files[i].trailer->file_size*/, list_files[i].trailer->file_id, list_files[i].trailer->file_sequence, calculated_crc, list_files[i].trailer->crc, list_files[i].trailer->name, calculated_crc == list_files[i].trailer->crc?"":"*");
 
-                    size_files += list_files[i].trailer->file_size;
+                    size_files += PICOFS_LOGICAL_DATA_LEN(list_files[i].trailer)/*list_files[i].trailer->file_size*/;
                 }
             }
         }
 
         picofs_printf("\nTotal size    %08d\n", size_files);
         picofs_printf("Remnants size %08d\n", size_files_plus_remnants - size_files);
-
-        picofs_printf("Space to consolidate? %s\n", picofs_find_contiguous_free_area(size_files, &consolidation_area, &consolidation_area_size, PFS_ALIGN_SECTOR)?"NO":"YES");
     }
     else  // display raw file remnants -- cannot assume self consistency as CRCs are being ignored!
     {
@@ -319,11 +317,12 @@ int picofs_list_all_files_from_flash(char *filter, bool ignore_crc)
                 {
                     // compute first and last page
                     first_sector = (((char *)current + sizeof(FILE_TRAILER_T) - current->file_size) - FS_START)/FS_SECTOR_SIZE;
-                    last_sector =  (((char *)current + sizeof(FILE_TRAILER_T)) - FS_START)/FS_SECTOR_SIZE;
+                    last_sector = (((char *)current + sizeof(FILE_TRAILER_T) - 1) - FS_START) / FS_SECTOR_SIZE;
+
 
                     // calculate crc
                     calculated_crc = picofs_calculate_crc32(((const uint8_t *)current + sizeof(FILE_TRAILER_T) - current->file_size), current->file_size - sizeof(FILE_TRAILER_T));
-                    picofs_printf("%08d\t%d\t%d\t%08x\t%08x\t%-16s%s%s\t[%d,%d]\n", current->file_size, current->file_id, current->file_sequence, calculated_crc, current->crc, current->name, calculated_crc == current->crc?"":" *", (current->file_status & STS_DELETED)?"^":"", first_sector, last_sector);
+                    picofs_printf("%08d\t%d\t%d\t%08x\t%08x\t%-16s%s%s\t[%d,%d]\n", PICOFS_LOGICAL_DATA_LEN(current)/*current->file_size*/, current->file_id, current->file_sequence, calculated_crc, current->crc, current->name, calculated_crc == current->crc?"":" *", (current->file_status & STS_DELETED)?"^":"", first_sector, last_sector);
 
                     num_files++;
                 }
@@ -335,8 +334,6 @@ int picofs_list_all_files_from_flash(char *filter, bool ignore_crc)
             }
         }
     }
-
-
 
     return(0);
 }
@@ -461,11 +458,32 @@ int picofs_get_file_size(char *filename)
 
     for (i=0; i<FS_NUM_FID; i++)
     {
-        if (list_files[i].valid && !(list_files[i].trailer->file_status & STS_DELETED) && (strcasecmp(filename, list_files[i].trailer->name) == 0))
+        if (list_files[i].valid && list_files[i].trailer && !(list_files[i].trailer->file_status & STS_DELETED) && (strcasecmp(filename, list_files[i].trailer->name) == 0))
         {
-            size_files = list_files[i].trailer->file_size - sizeof(FILE_TRAILER_T);
+            // size_files = list_files[i].trailer->file_size - sizeof(FILE_TRAILER_T);
+            size_files = PICOFS_LOGICAL_DATA_LEN(list_files[i].trailer);
             break;
         }
+    }
+
+    return(size_files);
+}
+
+/*!
+ * \brief size of application data within file
+ * 
+ * \param[in]   filename     name to find
+ * 
+ *  
+ * \return size of open file or -1 on error
+ */
+int picofs_get_file_size_from_fd(int fd)
+{
+    int size_files = -1;
+
+    if (custom_fds[fd].in_use)
+    {
+        size_files =  custom_fds[fd].data_len;
     }
 
     return(size_files);
@@ -486,8 +504,10 @@ int picofs_print_trailer_info(FILE_TRAILER_T *trailer)
     picofs_printf("Sequence number = %d\n", trailer->file_sequence);
     picofs_printf("Status          = %08b\n", trailer->file_status);
     picofs_printf("     Deleted    = %s\n", (trailer->file_status & STS_DELETED)?"yes":"no");
-    picofs_printf("     Executable = %s\n", (trailer->file_status & STS_EXECUTABLE)?"yes":"no");        
-    picofs_printf("Size            = %d\n", trailer->file_size);
+    picofs_printf("     Executable = %s\n", (trailer->file_status & STS_EXECUTABLE)?"yes":"no");
+    picofs_printf("  Padding Bytes = %d\n", PICOFS_GET_TAIL_PAD((trailer)->file_status));        
+    picofs_printf("File Length     = %d\n", PICOFS_LOGICAL_DATA_LEN(trailer));
+    picofs_printf("Size in flash   = %d\n", trailer->file_size);    
     picofs_printf("CRC             = %08x\n", trailer->crc);
     picofs_printf("Flash address   = %p\n", (char *)trailer + sizeof(FILE_TRAILER_T) - trailer->file_size);
     picofs_printf("Flash offset    = %p\n", (char *)trailer + sizeof(FILE_TRAILER_T) - trailer->file_size - FS_BASE);  
@@ -505,6 +525,44 @@ int picofs_print_trailer_info(FILE_TRAILER_T *trailer)
  * \return 0 on success
  */
 int picofs_stat(char *filename)
+{
+    int err = -1;
+    int i;
+    FILE_TRAILER_T *trailer = NULL;
+
+    // check for exact match
+    if (!picofs_find_file(filename, FS_INVALID_FID, &trailer) && trailer)
+    {
+        picofs_print_trailer_info(trailer);
+    }
+    else // scan for pattern match
+    {
+        for (i=0; i<FS_NUM_FID; i++)
+        {
+            if (picofs_files[i].valid && !(picofs_files[i].trailer->file_status & STS_DELETED))
+            {                
+                if ((!filename) || (filename[0] == 0) || picofs_wildcard_match(filename, picofs_files[i].trailer->name))
+                {
+                    picofs_print_trailer_info(picofs_files[i].trailer);
+                    picofs_printf("\n");                  
+                }           
+            }
+        }        
+    }
+
+    return(0);
+}
+
+
+/*!
+ * \brief Print details about a file
+ * 
+ * \param[in]   filename     name to find
+ * 
+ *  *     
+ * \return 0 on success
+ */
+int picofs_fstat(char *filename)
 {
     int err = -1;
     int i;

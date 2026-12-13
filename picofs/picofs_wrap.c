@@ -204,7 +204,24 @@ int __wrap_close(int fd)
 // Hook for fstat()
 int __wrap__fstat(int fd, struct stat *st) 
 {
+    int file_size;
+    int target_fd = fd - 3;
+
+    if (fd < 3 || target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
+    {
+        errno = EBADF;
+        return -1;
+    }
+
+    file_size = picofs_get_file_size_from_fd(target_fd);
+
+    if (file_size >=0)
+    {
+        st->st_size = file_size;
+    }
     st->st_mode = S_IFREG; // Flag as a regular file
+
+
     return 0;
 }
 

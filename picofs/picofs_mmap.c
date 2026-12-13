@@ -56,36 +56,44 @@ void *picofs_mmap(void *addr, size_t len, int prot, int flags, int fd, uint32_t 
         return ptr;
     }
 
-    // handle file mappings
-    if (flags & MAP_SHARED)
+    // handle file mappings (MAP_SHARED or read-only MAP_PRIVATE with valid fd)
+    if ((flags & (MAP_SHARED | MAP_PRIVATE)) && (fd >= 3))
     {
-        if ((fd < 3) || (target_fd >= FS_MAX_FILE_DESCRIPTORS) || !custom_fds[target_fd].in_use)
+        if ((target_fd >= FS_MAX_FILE_DESCRIPTORS) || !custom_fds[target_fd].in_use)
         {
             errno = EBADF;
             return(MAP_FAILED);
         }
 
+        if ((len == 0) || (offset > custom_fds[target_fd].data_len) || (len > (custom_fds[target_fd].data_len - offset)))
+        {
+            errno = EINVAL;
+            return(MAP_FAILED);
+        }
+
         if (prot & PROT_WRITE) 
         {
-            if (offset > (custom_fds[target_fd].data_len))
+            if (!(flags & MAP_SHARED) || !custom_fds[target_fd].cache)
             {
+                errno = EACCES;
                 return(MAP_FAILED);
             }
 
             custom_fds[target_fd].mmap_ref_count++;
-
             return((void *)(custom_fds[target_fd].cache + offset));
         }
         else if (prot & PROT_READ)
         {
-            if (offset > (custom_fds[target_fd].data_len))
+            // Prefer flash_file for direct XIP read mapping; fall back to RAM cache if file is new/unflushed
+            uint8_t *base = custom_fds[target_fd].flash_file ? custom_fds[target_fd].flash_file : custom_fds[target_fd].cache;
+            if (!base)
             {
+                errno = ENXIO;
                 return(MAP_FAILED);
             }
 
             custom_fds[target_fd].mmap_ref_count++;
-
-            return((void *)(custom_fds[target_fd].flash_file + offset));
+            return((void *)(base + offset));
         }        
     }
 

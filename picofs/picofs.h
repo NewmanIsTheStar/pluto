@@ -95,8 +95,8 @@
 #define STS_UNUSED3    (BIT3)
 #define STS_UNUSED4    (BIT4)
 #define STS_UNUSED5    (BIT5)
-#define STS_UNUSED6    (BIT6)
-#define STS_UNUSED7    (BIT7)
+#define STS_PADDING0   (BIT6)
+#define STS_PADDING1   (BIT7)
 
 // REAL FLASH
 // #define FLASH_SCAN_START (0x10000000UL)
@@ -113,6 +113,20 @@
 #else
 #define picofs_printf(format, ...) printf(format, ##__VA_ARGS__)
 #endif
+
+#define STS_TAIL_PAD_SHIFT      6u
+#define STS_TAIL_PAD_MASK       (0x03u << STS_TAIL_PAD_SHIFT)
+
+#define PICOFS_SET_TAIL_PAD(status, pad) \
+    (((status) & ~STS_TAIL_PAD_MASK) | (((uint8_t)(pad) & 0x03u) << STS_TAIL_PAD_SHIFT))
+
+#define PICOFS_GET_TAIL_PAD(status) \
+    (((status) & STS_TAIL_PAD_MASK) >> STS_TAIL_PAD_SHIFT)
+
+// Logical payload byte length (excluding 0..3 tail padding bytes and 32-byte trailer)
+#define PICOFS_LOGICAL_DATA_LEN(trailer) \
+    ((trailer)->file_size - sizeof(FILE_TRAILER_T) - PICOFS_GET_TAIL_PAD((trailer)->file_status))
+
 
 typedef struct file_trailer
 {
@@ -255,6 +269,7 @@ int picofs_cache_realloc(int fd, size_t new_size, uint8_t fill);
 bool picofs_cache_contains_entire_file(int fd);
 int picofs_cache_expand(int fd);
 int picofs_stat(char *filename);
+int picofs_get_file_size_from_fd(int fd);
 bool picofs_wildcard_match(const char *pattern, const char *str);
 bool picofs_is_filename_valid(const char *filename);
 int picofs_cache_convert_to_large_file(int fd, size_t offset, size_t flash_reservation_size, PFS_ALIGNMENT_TYPE_T flash_alignment);

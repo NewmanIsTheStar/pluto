@@ -69,14 +69,19 @@ int picofs_open_file(int fd, const char *name, int flags, uint8_t fid, bool disa
 
     // hex_dump((char *)test_filesystem, 512);
 
+    // Transform standard POSIX access modes (0=O_RDONLY, 1=O_WRONLY, 2=O_RDWR)
+    // into bitmasks (1=FREAD, 2=FWRITE, 3=FREAD|FWRITE) once at entry to picofs_open()
+    open_mode = (flags + 1) & (O_ACCMODE);
+    MASKED_WRITE(flags, open_mode, O_ACCMODE);
+
     // check if file exists
     if (!picofs_find_file(name, fid, &file_trailer))
     {
         //picofs_printf("After find: %s FID = %d SEQ = %d\n", file_trailer->name,  file_trailer->file_id,  file_trailer->file_sequence);      
         // for historical reasons the values 0, 1 and 2 are used for read, write and read/wwrite modes
         // we transform them into more sensible bit flags in the two least significant bits for easier processing
-        open_mode = (flags + 1) & (O_ACCMODE);
-        MASKED_WRITE(flags, open_mode, O_ACCMODE);        
+        // open_mode = (flags + 1) & (O_ACCMODE);
+        // MASKED_WRITE(flags, open_mode, O_ACCMODE);        
         
         if ((flags & FWRITE) && !picofs_file_in_use(file_trailer, fd))
         {
@@ -93,15 +98,7 @@ int picofs_open_file(int fd, const char *name, int flags, uint8_t fid, bool disa
                     // truncate file
                     custom_fds[fd].data_offset = 0;
                     //custom_fds[fd].file_len = sizeof(FILE_TRAILER_T);
-                    custom_fds[fd].data_len = 0;
-
-                // NEEEDS TO USE DEDICATED TRAILER CACHE !!!                   
-                //     // copy the original trailer into the cache
-                //     memcpy(custom_fds[fd].cache, file_trailer, sizeof(FILE_TRAILER_T));
-
-                //     // set file size of the cached trailer 
-                //     // an empty file contains only a trailer
-                //    ((FILE_TRAILER_T *)(custom_fds[fd].cache))->file_size = sizeof(FILE_TRAILER_T);                       
+                    custom_fds[fd].data_len = 0;                    
                 
                     // truncate the cache trailer as it will be used to reinitialize the file descriptor
                     custom_fds[fd].cache_trailer.file_size = sizeof(FILE_TRAILER_T); 
@@ -109,7 +106,16 @@ int picofs_open_file(int fd, const char *name, int flags, uint8_t fid, bool disa
                 else if (custom_fds[fd].cache_len >= custom_fds[fd].flash_file_len)
                 {
                     // populate cache with entire file
-                    memcpy(custom_fds[fd].cache, custom_fds[fd].flash_file, custom_fds[fd].flash_file_len);
+                    //memcpy(custom_fds[fd].cache, custom_fds[fd].flash_file, custom_fds[fd].flash_file_len);
+
+                    // populate cache with entire logical file payload
+                    size_t copy_len = (custom_fds[fd].data_len <= custom_fds[fd].cache_len)
+                                    ? custom_fds[fd].data_len
+                                    : custom_fds[fd].cache_len;
+                    if (copy_len > 0)
+                    {
+                        memcpy(custom_fds[fd].cache, custom_fds[fd].flash_file, copy_len);
+                    }
                 }
 
                 //if (custom_fds[fd].cache_len >= custom_fds[fd].file_len)
@@ -264,30 +270,33 @@ int picofs_fd_initialize(int fd, int flags, FILE_TRAILER_T *trailer)
             
 
             // initialize the file descriptor from the trailer
-            custom_fds[fd].flash_file_len = trailer->file_size;            //no reinit
-            custom_fds[fd].file_status = trailer->file_status;       //no reinit
-            custom_fds[fd].flash_file_trailer = trailer;             // no reinit
+            custom_fds[fd].flash_file_len = trailer->file_size;            // no reinit
+            custom_fds[fd].file_status = trailer->file_status;             // no reinit
+            custom_fds[fd].flash_file_trailer = trailer;                   // no reinit
 
             // set the data pointer
             if (custom_fds[fd].cache)
             {
-                custom_fds[fd].data = custom_fds[fd].cache;          // yes reinit
+                custom_fds[fd].data = custom_fds[fd].cache;                // yes reinit
             }
             else
             {
                 custom_fds[fd].data = custom_fds[fd].flash_file;
             }
 
-            // set the data length
-            if (custom_fds[fd].flash_file_len >= (sizeof(FILE_TRAILER_T)))
+            // set the logical data length (excluding 32-byte trailer and 0..3 tail padding bytes)
+            size_t overhead = sizeof(FILE_TRAILER_T) + PICOFS_GET_TAIL_PAD(trailer->file_status);
+            if (custom_fds[fd].flash_file_len >= overhead)
             {
-                custom_fds[fd].data_len = custom_fds[fd].flash_file_len - sizeof(FILE_TRAILER_T);  // yes reinit
+                custom_fds[fd].data_len = PICOFS_LOGICAL_DATA_LEN(trailer); // yes reinit
             }
             else
             {
-                picofs_printf("picoFS: file data length less that zero -- data loss may have occured len = %d vs expected = %d\n", custom_fds[fd].flash_file_len, sizeof(FILE_TRAILER_T));
+                picofs_printf("picoFS: file data length less than zero -- data loss may have occurred len = %d vs expected = %d\n",
+                            (int)custom_fds[fd].flash_file_len, (int)overhead);
                 custom_fds[fd].data_len = 0;
             }
+
             custom_fds[fd].data_offset = 0;              // no reinit
             custom_fds[fd].mmap_ref_count = 0;           // no reinit
             custom_fds[fd].mmap_delayed_close = false;   // no reinit

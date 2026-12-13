@@ -448,7 +448,8 @@ int picofs_purge_obsolete_deleted_files(bool picofs_mutext_held)
                 start_sector = picofs_get_start_sector(current);
                 end_sector = picofs_get_end_sector(current);
 
-                if ((picofs_files[current->file_id].trailer != current) &&                                   // not the latest file containing the deletion (this is what we would like to erase if possible)
+                if (picofs_files[current->file_id].trailer &&                                                // have trailer
+                    (picofs_files[current->file_id].trailer != current) &&                                   // not the latest file containing the deletion (this is what we would like to erase if possible)
                     (picofs_files[current->file_id].trailer->file_status & STS_DELETED) &&                   // FID is deleted in latest file
                     (!(current->file_status & STS_DELETED)) &&                                               // not a duplicate file deletion with a lower sequence number than the latest file
                     (!((start_sector == end_sector) &&                                                       // not a file entirely stored in the same sector as the latest file containing the deletion
@@ -710,7 +711,8 @@ int picofs_sector_bitmap_set_unerasable_files(char *sector_bitmap)
             start_sector = picofs_get_start_sector(current);
             end_sector = picofs_get_end_sector(current);
 
-            if ((picofs_files[current->file_id].trailer != current) &&                                   // not the latest file containing the deletion (this is what we would like to erase if possible)
+            if (picofs_files[current->file_id].trailer &&                                                // have trailer
+                (picofs_files[current->file_id].trailer != current) &&                                   // not the latest file containing the deletion (this is what we would like to erase if possible)
                 (picofs_files[current->file_id].trailer->file_status & STS_DELETED) &&                   // FID is deleted in latest file
                 (!(current->file_status & STS_DELETED)) &&                                               // not a duplicate file deletion with a lower sequence number than the latest file
                 (!((start_sector == end_sector) &&                                                       // not a file entirely stored in the same sector as the latest file containing the deletion
