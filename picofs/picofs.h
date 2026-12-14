@@ -127,6 +127,7 @@
 #define PICOFS_LOGICAL_DATA_LEN(trailer) \
     ((trailer)->file_size - sizeof(FILE_TRAILER_T) - PICOFS_GET_TAIL_PAD((trailer)->file_status))
 
+#define PICOFS_MUTEX_TIMEOUT (5000)
 
 typedef struct file_trailer
 {
@@ -216,13 +217,13 @@ int picofs_cache_allocate(int fd, int flags, size_t known_size);
 int picofs_deallocate_cache(int fd);
 int picofs_open_file(int fd, const char *name, int flags, uint8_t fid, bool disable_fid_rollover, size_t known_size);
 int picofs_read(int fd, char *ptr, int len);
-int picofs_write(int fd, char *ptr, int len);
+int picofs_write(int fd, const char *ptr, int len);
 int picofs_lseek(int fd, int ptr, int dir);
 int picofs_create_file_trailer(int fd, const char *name);
 int picofs_close_file(int fd, bool disable_purge);
 int picofs_delete(char *filename);
 int picofs_copy(const char *dst, const char *src);
-int picofs_is_latest_file_sequence_from_flash(char *filename, uint8_t file_id, uint8_t sequence);
+int picofs_is_latest_file_sequence_from_flash(const char *filename, uint8_t file_id, uint8_t sequence);
 uint8_t picofs_get_new_file_id(void);
 bool picofs_is_file_deleted_from_flash(uint8_t file_id);
 bool picofs_is_file_deleted_from_cache(uint8_t file_id);
@@ -236,7 +237,7 @@ int picofs_flash_erase_sector_range(int start_block, int end_block);
 int picofs_consolidate_files_to_buffer(char * buffer, int len, uint8_t exclude_fid);
 int picofs_initialize(void);
 int picofs_increment_sequence(FILE_TRAILER_T *trailer);
-int picofs_purge_duplicates(char *filename, uint8_t keep_fid);
+int picofs_purge_duplicates(const char *filename, uint8_t keep_fid);
 int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc);
 int picofs_load_test_data(void);
 int picofs_flash_program(char *dst, char *src, size_t len);
@@ -246,8 +247,8 @@ uint8_t picofs_find_file_at_location(char *search, FILE_TRAILER_T **trailer);
 int picofs_refresh_files(void);
 int picofs_ascending_size_compare(const void *a, const void *b);
 int picofs_descending_size_compare(const void *a, const void *b);
-uint32_t picofs_get_start_sector(FILE_TRAILER_T *trailer);
-uint32_t picofs_get_end_sector(FILE_TRAILER_T *trailer);
+uint32_t picofs_get_start_sector(const FILE_TRAILER_T *trailer);
+uint32_t picofs_get_end_sector(const FILE_TRAILER_T *trailer);
 int picofs_append_to_flash(char *dst, size_t dst_len, char *src, size_t src_len);
 bool picofs_deleted_file_has_remnants_in_other_sectors(FILE_TRAILER_T *deleted_file);
 bool picofs_deleted_file_ready_for_erasure(FILE_TRAILER_T *candidate_file);
@@ -256,7 +257,7 @@ uint32_t picofs_calculate_crc32(const uint8_t *data_ptr, size_t length);
 uint32_t picofs_combine_crc32(uint32_t crc1, uint32_t crc2, size_t len2);
 int picofs_ftruncate(int fd, off_t length);
 int picofs_generate_tab_completion_file_list(char *buffer, int len);
-int picofs_get_file_size(char *filename);
+int picofs_get_file_size(const char *filename);
 int picofs_sync_file(int fd, bool disable_purge);
 int picofs_sync_file_regular(int fd, bool disable_purge);
 int picofs_sync_file_large(int fd, bool disable_purge);

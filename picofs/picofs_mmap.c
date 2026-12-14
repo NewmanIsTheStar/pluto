@@ -8,9 +8,11 @@
 #include "lwip/netdb.h"
 #include "FreeRTOS.h"
 #include "picofs.h"
+#include "FreeRTOS.h"
+#include "semphr.h"
 
 //prototypes
-int picofs_get_fd_from_mmap_address(void *addr) ;
+int picofs_get_fd_from_mmap_address(const void *addr);
 
 // external variables
 extern PICOFS_FD_T custom_fds[FS_MAX_FILE_DESCRIPTORS];
@@ -18,179 +20,344 @@ extern PICOFS_FD_T custom_fds[FS_MAX_FILE_DESCRIPTORS];
 extern FILE_TEST_T test_filesystem[FS_TEST_ROWS];
 #endif
 
+// extern
+extern SemaphoreHandle_t picofs_mutex;
+
 //static variables
 
 
-/*!
- * \brief crude mmap
- * 
- * \param addr     ignored -- set to NULL
- * \param len      number of bytes to map
- * \param prot     memory protection
- * \param flags    mapping attributes
- * \param fd       open file descriptor
- * \param offset   offset to start of mapping e.g. offset of zero maps from the start of file
- * \return pointer to mapping on success
- */
-void *picofs_mmap(void *addr, size_t len, int prot, int flags, int fd, uint32_t offset) 
-{
-    int target_fd = fd - 3;
+// /*!
+//  * \brief crude mmap
+//  * 
+//  * \param addr     ignored -- set to NULL
+//  * \param len      number of bytes to map
+//  * \param prot     memory protection
+//  * \param flags    mapping attributes
+//  * \param fd       open file descriptor
+//  * \param offset   offset to start of mapping e.g. offset of zero maps from the start of file
+//  * \return pointer to mapping on success
+//  */
+// void *picofs_mmap(void *addr, size_t len, int prot, int flags, int fd, uint32_t offset) 
+// {
+//     int target_fd = fd - 3;
     
-    // handle RAM-only anonymous mappings
-    if (flags & MAP_ANONYMOUS) 
+//     // handle RAM-only anonymous mappings
+//     if (flags & MAP_ANONYMOUS) 
+//     {
+//         if (!(prot & (PROT_READ | PROT_WRITE))) 
+//         {
+//             errno = EINVAL;
+//             return(MAP_FAILED);
+//         }
+        
+//         void *ptr = malloc(len);
+        
+//         if (!ptr) 
+//         {
+//             errno = ENOMEM;
+//             return(MAP_FAILED);
+//         }
+        
+//         return ptr;
+//     }
+
+//     // handle file mappings (MAP_SHARED or read-only MAP_PRIVATE with valid fd)
+//     if ((flags & (MAP_SHARED | MAP_PRIVATE)) && (fd >= 3))
+//     {
+//         if ((target_fd >= FS_MAX_FILE_DESCRIPTORS) || !custom_fds[target_fd].in_use)
+//         {
+//             errno = EBADF;
+//             return(MAP_FAILED);
+//         }
+
+//         if ((len == 0) || (offset > custom_fds[target_fd].data_len) || (len > (custom_fds[target_fd].data_len - offset)))
+//         {
+//             errno = EINVAL;
+//             return(MAP_FAILED);
+//         }
+
+//         if (prot & PROT_WRITE) 
+//         {
+//             if (!(flags & MAP_SHARED) || !custom_fds[target_fd].cache)
+//             {
+//                 errno = EACCES;
+//                 return(MAP_FAILED);
+//             }
+
+//             custom_fds[target_fd].mmap_ref_count++;
+//             return((void *)(custom_fds[target_fd].cache + offset));
+//         }
+//         else if (prot & PROT_READ)
+//         {
+//             // Prefer flash_file for direct XIP read mapping; fall back to RAM cache if file is new/unflushed
+//             uint8_t *base = custom_fds[target_fd].flash_file ? custom_fds[target_fd].flash_file : custom_fds[target_fd].cache;
+//             if (!base)
+//             {
+//                 errno = ENXIO;
+//                 return(MAP_FAILED);
+//             }
+
+//             custom_fds[target_fd].mmap_ref_count++;
+//             return((void *)(base + offset));
+//         }        
+//     }
+
+//     // handle read-only direct flash mappings
+//     if (prot & PROT_WRITE) 
+//     {
+//         // microcontroller flash cannot be written directly via pointer like RAM
+//         errno = EACCES; 
+//         return(MAP_FAILED);
+//     }
+
+//     // calculate direct pointer in flash file system address space
+//     uintptr_t picofs_raw_address = FS_BASE + offset;
+    
+//     // ensure bounds match standard flash boundaries
+//     if (offset + len > PICO_FLASH_SIZE_BYTES) 
+//     {
+//         errno = ENXIO;
+//         return(MAP_FAILED);
+//     }
+
+//     return ((void *)picofs_raw_address);
+// }
+
+void *picofs_mmap(void *addr, size_t len, int prot, int flags, int fd, uint32_t offset)
+{
+    (void)addr;
+
+    // 1. Handle RAM-only anonymous mappings
+    if (flags & MAP_ANONYMOUS)
     {
-        if (!(prot & (PROT_READ | PROT_WRITE))) 
+        if ((len == 0) || !(prot & (PROT_READ | PROT_WRITE)))
         {
             errno = EINVAL;
-            return(MAP_FAILED);
+            return MAP_FAILED;
         }
-        
+
         void *ptr = malloc(len);
-        
-        if (!ptr) 
+        if (!ptr)
         {
             errno = ENOMEM;
-            return(MAP_FAILED);
+            return MAP_FAILED;
         }
-        
+
         return ptr;
     }
 
-    // handle file mappings (MAP_SHARED or read-only MAP_PRIVATE with valid fd)
-    if ((flags & (MAP_SHARED | MAP_PRIVATE)) && (fd >= 3))
+    // 2. Handle file mappings (MAP_SHARED or read-only MAP_PRIVATE)
+    if (flags & (MAP_SHARED | MAP_PRIVATE))
     {
-        if ((target_fd >= FS_MAX_FILE_DESCRIPTORS) || !custom_fds[target_fd].in_use)
+        int target_fd = fd - 3;
+        if ((fd < 3) || (target_fd >= FS_MAX_FILE_DESCRIPTORS))
         {
             errno = EBADF;
-            return(MAP_FAILED);
+            return MAP_FAILED;
         }
 
-        if ((len == 0) || (offset > custom_fds[target_fd].data_len) || (len > (custom_fds[target_fd].data_len - offset)))
-        {
-            errno = EINVAL;
-            return(MAP_FAILED);
-        }
+        void *mapped_ptr = MAP_FAILED;
+        int map_errno = 0;
 
-        if (prot & PROT_WRITE) 
+        if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
         {
-            if (!(flags & MAP_SHARED) || !custom_fds[target_fd].cache)
+            if (!custom_fds[target_fd].in_use)
             {
-                errno = EACCES;
-                return(MAP_FAILED);
+                map_errno = EBADF;
+            }
+            else if ((len == 0) ||
+                     (offset > custom_fds[target_fd].data_len) ||
+                     (len > (custom_fds[target_fd].data_len - offset)))
+            {
+                map_errno = EINVAL;
+            }
+            else if (prot & PROT_WRITE)
+            {
+                if (!(flags & MAP_SHARED) || !custom_fds[target_fd].cache)
+                {
+                    map_errno = EACCES;
+                }
+                else
+                {
+                    custom_fds[target_fd].mmap_ref_count++;
+                    mapped_ptr = (void *)(custom_fds[target_fd].cache + offset);
+                }
+            }
+            else if (prot & PROT_READ)
+            {
+                // Prefer flash_file for direct XIP read mapping; fall back to RAM cache if unflushed
+                uint8_t *base = custom_fds[target_fd].flash_file ? custom_fds[target_fd].flash_file : custom_fds[target_fd].cache;
+                if (!base)
+                {
+                    map_errno = ENXIO;
+                }
+                else
+                {
+                    custom_fds[target_fd].mmap_ref_count++;
+                    mapped_ptr = (void *)(base + offset);
+                }
+            }
+            else
+            {
+                map_errno = EINVAL;
             }
 
-            custom_fds[target_fd].mmap_ref_count++;
-            return((void *)(custom_fds[target_fd].cache + offset));
+            xSemaphoreGive(picofs_mutex);
         }
-        else if (prot & PROT_READ)
+        else
         {
-            // Prefer flash_file for direct XIP read mapping; fall back to RAM cache if file is new/unflushed
-            uint8_t *base = custom_fds[target_fd].flash_file ? custom_fds[target_fd].flash_file : custom_fds[target_fd].cache;
-            if (!base)
-            {
-                errno = ENXIO;
-                return(MAP_FAILED);
-            }
+            map_errno = EBUSY;
+        }
 
-            custom_fds[target_fd].mmap_ref_count++;
-            return((void *)(base + offset));
-        }        
+        if (mapped_ptr == MAP_FAILED)
+        {
+            errno = map_errno;
+        }
+        return mapped_ptr;
     }
 
-    // handle read-only direct flash mappings
-    if (prot & PROT_WRITE) 
+    // 3. Handle direct read-only flash mappings (no MAP_SHARED / MAP_PRIVATE / MAP_ANONYMOUS)
+    if (prot & PROT_WRITE)
     {
-        // microcontroller flash cannot be written directly via pointer like RAM
-        errno = EACCES; 
-        return(MAP_FAILED);
+        errno = EACCES;
+        return MAP_FAILED;
     }
 
-    // calculate direct pointer in flash file system address space
-    uintptr_t picofs_raw_address = FS_BASE + offset;
-    
-    // ensure bounds match standard flash boundaries
-    if (offset + len > PICO_FLASH_SIZE_BYTES) 
+    if ((len == 0) || (offset > PICO_FLASH_SIZE_BYTES) || (len > (PICO_FLASH_SIZE_BYTES - offset)))
     {
         errno = ENXIO;
-        return(MAP_FAILED);
+        return MAP_FAILED;
     }
 
-    return ((void *)picofs_raw_address);
+    return (void *)(FS_BASE + offset);
 }
 
+
 /**
- * Unmaps the memory allocated or pointed to by pico_mmap
+ * Unmaps the memory allocated or pointed to by picofs_mmap
  */
-int picofs_munmap(void *addr, size_t len) 
+int picofs_munmap(void *addr, size_t len)
 {
-    uintptr_t address = (uintptr_t)addr;
-    int fd = -1;
+    (void)len;
 
-     
-    fd = picofs_get_fd_from_mmap_address(addr);
-
-    if ((fd >= 0) && (fd < FS_MAX_FILE_DESCRIPTORS))
+    if ((addr == NULL) || (addr == MAP_FAILED))
     {
+        return -1;
+    }
 
-        if (custom_fds[fd].mmap_ref_count > 0)
+    uintptr_t address = (uintptr_t)addr;
+
+    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+    {
+        int fd = picofs_get_fd_from_mmap_address(addr);
+
+        if ((fd >= 0) && (fd < FS_MAX_FILE_DESCRIPTORS) && custom_fds[fd].in_use)
         {
-            custom_fds[fd].mmap_ref_count--;   // TODO: needs to be atomic
+            if (custom_fds[fd].mmap_ref_count > 0)
+            {
+                custom_fds[fd].mmap_ref_count--;
+            }
+
+            // Release fd if close() was postponed while this mapping was active
+            if (custom_fds[fd].mmap_delayed_close && (custom_fds[fd].mmap_ref_count == 0))
+            {
+                picofs_close(fd);
+                picofs_release_fd(fd);
+            }
+
+            xSemaphoreGive(picofs_mutex);
+            return 0;
         }
 
-        // release fd if the file was closed but fd was held open by this mapping
-        if ((custom_fds[fd].mmap_delayed_close) && (custom_fds[fd].mmap_ref_count == 0))
-        {
-            picofs_close(fd);
-            picofs_release_fd(fd);
-        }
-        
-        return(0);
+        xSemaphoreGive(picofs_mutex);
     }
     else
     {
-        // if it points inside the Flash XIP window, nothing to free
-        if (address >= FS_BASE && address < (FS_BASE + PICO_FLASH_SIZE_BYTES)) 
-        {
-            // do nothing
-        }
-
-        // RAM not associated with a file descriptor so assume anonymous mapping and free the malloc'd buffer
-        if (addr != NULL && addr != MAP_FAILED) 
-        {
-            free(addr);
-            return(0);
-        }
+        return -1;
     }
 
-    //errno = EINVAL;
-    return(-1);
-}
-
-
-int picofs_get_fd_from_mmap_address(void *addr) 
-{
-    int i;
-    int fd = -1;
-
-    for(i=0; i < FS_MAX_FILE_DESCRIPTORS; i++)
+    // If it points inside the Flash XIP window, nothing to free
+    if ((address >= FS_BASE) && (address < (FS_BASE + PICO_FLASH_SIZE_BYTES)))
     {
-        // check if matches a file cache 
-        if ((addr >= (void *)custom_fds[i].cache) && (addr < (void *)(custom_fds[i].cache + custom_fds[i].cache_len)))
+        return 0;
+    }
+
+    // RAM not associated with a file descriptor: assume anonymous mapping and free the malloc'd buffer
+    free(addr);
+    return 0;
+}
+
+
+
+// int picofs_get_fd_from_mmap_address(void *addr) 
+// {
+//     int i;
+//     int fd = -1;
+
+//     for(i=0; i < FS_MAX_FILE_DESCRIPTORS; i++)
+//     {
+//         // check if matches a file cache 
+//         if ((addr >= (void *)custom_fds[i].cache) && (addr < (void *)(custom_fds[i].cache + custom_fds[i].cache_len)))
+//         {
+//             fd = i;
+//             break;
+//         }
+
+//         // check if matches a file (i.e. mmap readonly which points directly to a file in flash)
+//         if ((addr >= (void *)custom_fds[i].data) && (addr < (void *)(custom_fds[i].data + custom_fds[i].data_len)))
+//         {
+//             fd = i;
+//             break;
+//         }        
+//     }
+    
+//     return(fd);
+// }
+
+int picofs_get_fd_from_mmap_address(const void *addr)
+{
+    if (!addr)
+    {
+        return -1;
+    }
+
+    uintptr_t target = (uintptr_t)addr;
+
+    for (int i = 0; i < FS_MAX_FILE_DESCRIPTORS; i++)
+    {
+        if (!custom_fds[i].in_use)
         {
-            fd = i;
-            break;
+            continue;
         }
 
-        // check if matches a file (i.e. mmap readonly which points directly to a file in flash)
-        if ((addr >= (void *)custom_fds[i].data) && (addr < (void *)(custom_fds[i].data + custom_fds[i].data_len)))
+        // 1. Check if addr falls within the descriptor's RAM cache
+        if (custom_fds[i].cache && (custom_fds[i].cache_len > 0))
         {
-            fd = i;
-            break;
-        }        
+            uintptr_t cache_start = (uintptr_t)custom_fds[i].cache;
+            uintptr_t cache_end   = cache_start + custom_fds[i].cache_len;
+
+            if ((target >= cache_start) && (target < cache_end))
+            {
+                return i;
+            }
+        }
+
+        // 2. Check if addr falls within the descriptor's flash XIP mapping (flash_file)
+        if (custom_fds[i].flash_file && (custom_fds[i].data_len > 0))
+        {
+            uintptr_t flash_start = (uintptr_t)custom_fds[i].flash_file;
+            uintptr_t flash_end   = flash_start + custom_fds[i].data_len;
+
+            if ((target >= flash_start) && (target < flash_end))
+            {
+                return i;
+            }
+        }
     }
-    
-    return(fd);
+
+    return -1;
 }
+
 
 int picofs_msync(void *addr, size_t length, int flags)
 {

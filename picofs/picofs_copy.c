@@ -78,7 +78,7 @@ int picofs_copy(const char *dst, const char *src)
             }
 
             file_id = existing_dst->file_id;
-            file_sequence = existing_dst->file_sequence + 1;   //TODO: handle FID rollover -- will happen automatically if dst opened for write (will need cache resizing if dst smaller than src)
+            file_sequence = existing_dst->file_sequence + 1;
         }
         else    
         {

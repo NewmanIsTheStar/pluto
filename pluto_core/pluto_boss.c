@@ -77,12 +77,24 @@ void boss_task(__unused void *params)
     u8_t *free_flash = NULL;
     TaskHandle_t shell_task_handle;
 
-    
+
     // start watchdog
     xTaskCreate(watchdog_task, "Watchdog Task", configMINIMAL_STACK_SIZE, NULL, WATCHDOG_TASK_PRIORITY, NULL);
 
     // initialize file system
     picofs_initialize();
+
+        {
+        uint32_t test_crc = picofs_calculate_crc32((const uint8_t *)"123456789", 9);
+        if (test_crc == 0xCBF43926)
+        {
+            printf("CRC test succes: %08x\n", test_crc);        
+        }
+        else
+        {
+            printf("CRC test fail: %08x\n", test_crc);    
+        }
+    }
 
     printf("Searching for configuration...\n");
     

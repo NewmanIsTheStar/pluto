@@ -33,124 +33,351 @@ static volatile uint32_t g_dummy_dest = 0;
 
 
 
+// /*!
+//  * \brief Hardware Interrupt Service Routine for CRC calculation
+//  *
+//  * \return 0 on success
+//  */
+// void __not_in_flash_func(dma_crc_irq_handler)() 
+// {
+//     // Clear the interrupt flag on the assigned channel to stop re-triggering
+//     dma_hw->ints0 = (1u << g_allocated_dma_chan);
+
+//     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+
+//     if (xCrcTaskToNotify != NULL) 
+//     {
+//         // Unblock the waiting task using a direct-to-task notification
+//         vTaskNotifyGiveFromISR(xCrcTaskToNotify, &xHigherPriorityTaskWoken);
+//         xCrcTaskToNotify = NULL;
+//     }
+
+//     // Force a context switch if the unblocked task has a higher priority
+//     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+// }
 /*!
- * \brief Hardware Interrupt Service Routine for CRC calculation
- *
- * \return 0 on success
+ * \brief Hardware Interrupt Service Routine for DMA CRC calculation (uses DMA_IRQ_1)
  */
-void __not_in_flash_func(dma_crc_irq_handler)() 
+void __not_in_flash_func(dma_crc_irq_handler)(void)
 {
-    // Clear the interrupt flag on the assigned channel to stop re-triggering
-    dma_hw->ints0 = (1u << g_allocated_dma_chan);
+    int chan = g_allocated_dma_chan;
+
+    if (chan >= 0)
+    {
+        // Clear the IRQ1 interrupt flag on the assigned channel to stop re-triggering
+        dma_hw->ints1 = (1u << (uint32_t)chan);
+    }
 
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 
-    if (xCrcTaskToNotify != NULL) 
+    if (xCrcTaskToNotify != NULL)
     {
-        // Unblock the waiting task using a direct-to-task notification
         vTaskNotifyGiveFromISR(xCrcTaskToNotify, &xHigherPriorityTaskWoken);
         xCrcTaskToNotify = NULL;
     }
 
-    // Force a context switch if the unblocked task has a higher priority
     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
 
-/*!
- * \brief Computes standard IEEE 802.3 CRC-32 (ethernet polynomial 0x04C11DB7, bit-reversed). Thread-safe, non-blocking asynchronous hardware CRC function.
- *
- * \param src   data to use for crc calculation
- * \param len   length of data
- * \return CRC on success
- */
-uint32_t picofs_calculate_crc32(const uint8_t *src, size_t len) 
+// /*!
+//  * \brief Computes standard IEEE 802.3 CRC-32 (ethernet polynomial 0x04C11DB7, bit-reversed). Thread-safe, non-blocking asynchronous hardware CRC function.
+//  *
+//  * \param src   data to use for crc calculation
+//  * \param len   length of data
+//  * \return CRC on success
+//  */
+// uint32_t picofs_calculate_crc32(const uint8_t *src, size_t len) 
+// {
+//     //uint32_t software_crc;  // used to verify the output of the DMA SNIFFER
+
+//     if (xSemaphoreTake(crc_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+//     {    
+//         // Save current task reference so the ISR knows who to wake up
+//         xCrcTaskToNotify = xTaskGetCurrentTaskHandle();
+
+//         // Claim a free DMA channel dynamically
+//         g_allocated_dma_chan = dma_claim_unused_channel(true);
+        
+//         // dma sniffer setup
+//         dma_sniffer_enable(g_allocated_dma_chan, 0x1, true);
+
+//         dma_hw->sniff_ctrl = (dma_hw->sniff_ctrl & ~((0xfu << DMA_SNIFF_CTRL_CALC_LSB) | 
+//                                                     DMA_SNIFF_CTRL_OUT_INV_BITS | 
+//                                                     DMA_SNIFF_CTRL_OUT_REV_BITS |
+//                                                     DMA_SNIFF_CTRL_BSWAP_BITS))
+//                             | (0x1u << DMA_SNIFF_CTRL_CALC_LSB)
+//                             | DMA_SNIFF_CTRL_BSWAP_BITS; // Keep only byte-swapping active
+
+//         dma_hw->sniff_data = 0xFFFFFFFF; // Seed
+
+//         // Configure DMA parameters
+//         dma_channel_config c = dma_channel_get_default_config(g_allocated_dma_chan);
+//         channel_config_set_sniff_enable(&c, true);
+//         channel_config_set_transfer_data_size(&c, DMA_SIZE_8); // Byte alignment safe
+//         channel_config_set_read_increment(&c, true);
+//         channel_config_set_write_increment(&c, false);
+
+//         // Reset dummy memory target
+//         g_dummy_dest = 0;
+
+//         // Hook up the IRQ hardware line
+//         dma_channel_set_irq0_enabled(g_allocated_dma_chan, true);
+        
+//         // Bind shared DMA IRQ0 line to our specific handler function
+//         irq_set_exclusive_handler(DMA_IRQ_0, dma_crc_irq_handler);
+//         irq_set_enabled(DMA_IRQ_0, true);
+
+//         // Launch the DMA operation asynchronously
+//         dma_channel_configure(
+//             g_allocated_dma_chan,
+//             &c,
+//             (void*)&g_dummy_dest, 
+//             src,                  
+//             len,                  
+//             true // Trigger execution immediately
+//         );
+
+//         // YIELD THE CPU: The task sleeps block until notified by ISR
+//         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+//         // Cleanup and free up hardware allocations
+//         dma_channel_set_irq0_enabled(g_allocated_dma_chan, false);
+//         irq_set_enabled(DMA_IRQ_0, false);
+//         dma_sniffer_disable();
+        
+//         // read the register raw
+//         uint32_t raw_reg = dma_hw->sniff_data; 
+
+//         // hardware-accelerated 32-bit bit reversal
+//         uint32_t reversed = __rev(raw_reg);
+
+//         // post-conditioning: XOR the final remainder with all 1s
+//         uint32_t final_crc = ~reversed;
+
+//         dma_channel_unclaim(g_allocated_dma_chan);
+//         g_allocated_dma_chan = -1;
+//         xSemaphoreGive(crc_mutex); 
+
+//         // // software verification
+//         // software_crc = picofs_calculate_crc32_software(src, len);
+
+//         // if (software_crc != final_crc)
+//         // {
+//         //     picofs_printf("bad DMA CRC %0x [raw = %0x] vs SW CRC %0x\n", final_crc, raw_reg, software_crc);
+//         // }
+
+//         return final_crc;
+//         //return software_crc;
+//     }
+//     else
+//     {
+//         return(0xffffffff);
+//     }
+// }
+
+// uint32_t picofs_calculate_crc32(const uint8_t *src, size_t len)
+// {
+//     // Standard IEEE 802.3 CRC-32 of 0 bytes is 0x00000000 (also avoids 0-length DMA hang)
+//     if (!src || (len == 0))
+//     {
+//         return 0x00000000u;
+//     }
+
+//     if (xSemaphoreTake(crc_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+//     {
+//         xCrcTaskToNotify = xTaskGetCurrentTaskHandle();
+
+//         g_allocated_dma_chan = dma_claim_unused_channel(true);
+
+//         // Mode 0x1: CRC-32 bit-reversed (IEEE 802.3 polynomial 0x04C11DB7)
+//         dma_sniffer_enable(g_allocated_dma_chan, 0x1, true);
+
+//         dma_hw->sniff_ctrl = (dma_hw->sniff_ctrl & ~((0xfu << DMA_SNIFF_CTRL_CALC_LSB) |
+//                                                      DMA_SNIFF_CTRL_OUT_INV_BITS |
+//                                                      DMA_SNIFF_CTRL_OUT_REV_BITS |
+//                                                      DMA_SNIFF_CTRL_BSWAP_BITS)) |
+//                              (0x1u << DMA_SNIFF_CTRL_CALC_LSB) |
+//                              DMA_SNIFF_CTRL_OUT_INV_BITS;
+
+//         dma_hw->sniff_data = 0xFFFFFFFFu; // IEEE 802.3 initial seed
+
+//         dma_channel_config c = dma_channel_get_default_config(g_allocated_dma_chan);
+//         channel_config_set_sniff_enable(&c, true);
+//         channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+//         channel_config_set_read_increment(&c, true);
+//         channel_config_set_write_increment(&c, false);
+
+//         g_dummy_dest = 0;
+
+//         // Use DMA_IRQ_1 so we never collide with CYW43 Wi-Fi DMA on DMA_IRQ_0 on Pico W
+//         dma_channel_acknowledge_irq1(g_allocated_dma_chan);
+//         dma_channel_set_irq1_enabled(g_allocated_dma_chan, true);
+//         irq_set_exclusive_handler(DMA_IRQ_1, dma_crc_irq_handler);
+//         irq_set_enabled(DMA_IRQ_1, true);
+
+//         dma_channel_configure(
+//             g_allocated_dma_chan,
+//             &c,
+//             (void *)&g_dummy_dest,
+//             src,
+//             len,
+//             true
+//         );
+
+//         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+//         dma_channel_set_irq1_enabled(g_allocated_dma_chan, false);
+//         irq_set_enabled(DMA_IRQ_1, false);
+//         dma_sniffer_disable();
+
+//         // With CALC=0x1 and OUT_INV=1, sniff_data already holds the final IEEE 802.3 CRC-32
+//         uint32_t final_crc = dma_hw->sniff_data;
+
+//         dma_channel_unclaim(g_allocated_dma_chan);
+//         g_allocated_dma_chan = -1;
+//         xSemaphoreGive(crc_mutex);
+
+//         return final_crc;
+//     }
+
+//     return 0xFFFFFFFFu;
+// }
+// uint32_t picofs_calculate_crc32(const uint8_t *src, size_t len)
+// {
+//     if (!src || (len == 0))
+//     {
+//         return 0x00000000u;
+//     }
+
+//     if (xSemaphoreTake(crc_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+//     {
+//         xCrcTaskToNotify = xTaskGetCurrentTaskHandle();
+
+//         g_allocated_dma_chan = dma_claim_unused_channel(true);
+
+//         // Mode 0x1: CRC-32 bit-reversed (IEEE 802.3 polynomial 0x04C11DB7)
+//         dma_sniffer_enable(g_allocated_dma_chan, 0x1, true);
+
+//         // Enable BOTH OUT_REV (bit-reverse output) and OUT_INV (XOR with 0xFFFFFFFF)
+//         // so sniff_data directly matches IEEE 802.3 CRC-32 (e.g. "123456789" -> 0xCBF43926)
+//         dma_hw->sniff_ctrl = (dma_hw->sniff_ctrl & ~((0xfu << DMA_SNIFF_CTRL_CALC_LSB) |
+//                                                      DMA_SNIFF_CTRL_OUT_INV_BITS |
+//                                                      DMA_SNIFF_CTRL_OUT_REV_BITS |
+//                                                      DMA_SNIFF_CTRL_BSWAP_BITS)) |
+//                              (0x1u << DMA_SNIFF_CTRL_CALC_LSB) |
+//                              DMA_SNIFF_CTRL_OUT_REV_BITS |
+//                              DMA_SNIFF_CTRL_OUT_INV_BITS;
+
+//         dma_hw->sniff_data = 0xFFFFFFFFu;
+
+//         dma_channel_config c = dma_channel_get_default_config(g_allocated_dma_chan);
+//         channel_config_set_sniff_enable(&c, true);
+//         channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
+//         channel_config_set_read_increment(&c, true);
+//         channel_config_set_write_increment(&c, false);
+
+//         g_dummy_dest = 0;
+
+//         dma_channel_acknowledge_irq1(g_allocated_dma_chan);
+//         dma_channel_set_irq1_enabled(g_allocated_dma_chan, true);
+//         irq_set_exclusive_handler(DMA_IRQ_1, dma_crc_irq_handler);
+//         irq_set_enabled(DMA_IRQ_1, true);
+
+//         dma_channel_configure(
+//             g_allocated_dma_chan,
+//             &c,
+//             (void *)&g_dummy_dest,
+//             src,
+//             len,
+//             true
+//         );
+
+//         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+//         dma_channel_set_irq1_enabled(g_allocated_dma_chan, false);
+//         irq_set_enabled(DMA_IRQ_1, false);
+//         dma_sniffer_disable();
+
+//         uint32_t final_crc = dma_hw->sniff_data;
+
+//         dma_channel_unclaim(g_allocated_dma_chan);
+//         g_allocated_dma_chan = -1;
+//         xSemaphoreGive(crc_mutex);
+
+//         return final_crc;
+//     }
+
+//     return 0xFFFFFFFFu;
+// }
+
+uint32_t picofs_calculate_crc32(const uint8_t *src, size_t len)
 {
-    //uint32_t software_crc;  // used to verify the output of the DMA SNIFFER
+    if (!src || (len == 0))
+    {
+        return 0x00000000u;
+    }
 
     if (xSemaphoreTake(crc_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
-    {    
-        // Save current task reference so the ISR knows who to wake up
+    {
         xCrcTaskToNotify = xTaskGetCurrentTaskHandle();
 
-        // Claim a free DMA channel dynamically
         g_allocated_dma_chan = dma_claim_unused_channel(true);
-        
-        // dma sniffer setup
+
+        // Enable DMA sniffer in CRC-32 bit-reversed mode (0x1)
         dma_sniffer_enable(g_allocated_dma_chan, 0x1, true);
 
-        dma_hw->sniff_ctrl = (dma_hw->sniff_ctrl & ~((0xfu << DMA_SNIFF_CTRL_CALC_LSB) | 
-                                                    DMA_SNIFF_CTRL_OUT_INV_BITS | 
-                                                    DMA_SNIFF_CTRL_OUT_REV_BITS |
-                                                    DMA_SNIFF_CTRL_BSWAP_BITS))
-                            | (0x1u << DMA_SNIFF_CTRL_CALC_LSB)
-                            | DMA_SNIFF_CTRL_BSWAP_BITS; // Keep only byte-swapping active
+        // Restore your original working sniffer control configuration (CALC=0x1 + BSWAP=1)
+        dma_hw->sniff_ctrl = (dma_hw->sniff_ctrl & ~((0xfu << DMA_SNIFF_CTRL_CALC_LSB) |
+                                                     DMA_SNIFF_CTRL_OUT_INV_BITS |
+                                                     DMA_SNIFF_CTRL_OUT_REV_BITS |
+                                                     DMA_SNIFF_CTRL_BSWAP_BITS)) |
+                             (0x1u << DMA_SNIFF_CTRL_CALC_LSB) |
+                             DMA_SNIFF_CTRL_BSWAP_BITS;
 
-        dma_hw->sniff_data = 0xFFFFFFFF; // Seed
+        dma_hw->sniff_data = 0xFFFFFFFFu; // IEEE 802.3 initial seed
 
-        // Configure DMA parameters
         dma_channel_config c = dma_channel_get_default_config(g_allocated_dma_chan);
         channel_config_set_sniff_enable(&c, true);
-        channel_config_set_transfer_data_size(&c, DMA_SIZE_8); // Byte alignment safe
+        channel_config_set_transfer_data_size(&c, DMA_SIZE_8);
         channel_config_set_read_increment(&c, true);
         channel_config_set_write_increment(&c, false);
 
-        // Reset dummy memory target
         g_dummy_dest = 0;
 
-        // Hook up the IRQ hardware line
-        dma_channel_set_irq0_enabled(g_allocated_dma_chan, true);
-        
-        // Bind shared DMA IRQ0 line to our specific handler function
-        irq_set_exclusive_handler(DMA_IRQ_0, dma_crc_irq_handler);
-        irq_set_enabled(DMA_IRQ_0, true);
+        // Keep DMA_IRQ_1 so we don't collide with CYW43 Wi-Fi DMA on DMA_IRQ_0
+        dma_channel_acknowledge_irq1(g_allocated_dma_chan);
+        dma_channel_set_irq1_enabled(g_allocated_dma_chan, true);
+        irq_set_exclusive_handler(DMA_IRQ_1, dma_crc_irq_handler);
+        irq_set_enabled(DMA_IRQ_1, true);
 
-        // Launch the DMA operation asynchronously
         dma_channel_configure(
             g_allocated_dma_chan,
             &c,
-            (void*)&g_dummy_dest, 
-            src,                  
-            len,                  
-            true // Trigger execution immediately
+            (void *)&g_dummy_dest,
+            src,
+            len,
+            true
         );
 
-        // YIELD THE CPU: The task sleeps block until notified by ISR
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-        // Cleanup and free up hardware allocations
-        dma_channel_set_irq0_enabled(g_allocated_dma_chan, false);
-        irq_set_enabled(DMA_IRQ_0, false);
+        dma_channel_set_irq1_enabled(g_allocated_dma_chan, false);
+        irq_set_enabled(DMA_IRQ_1, false);
         dma_sniffer_disable();
-        
-        // read the register raw
-        uint32_t raw_reg = dma_hw->sniff_data; 
 
-        // hardware-accelerated 32-bit bit reversal
-        uint32_t reversed = __rev(raw_reg);
-
-        // post-conditioning: XOR the final remainder with all 1s
-        uint32_t final_crc = ~reversed;
+        // Restore your original post-conditioning (~__rev)
+        uint32_t raw_reg = dma_hw->sniff_data;
+        uint32_t final_crc = ~__rev(raw_reg);
 
         dma_channel_unclaim(g_allocated_dma_chan);
         g_allocated_dma_chan = -1;
-        xSemaphoreGive(crc_mutex); 
-
-        // // software verification
-        // software_crc = picofs_calculate_crc32_software(src, len);
-
-        // if (software_crc != final_crc)
-        // {
-        //     picofs_printf("bad DMA CRC %0x [raw = %0x] vs SW CRC %0x\n", final_crc, raw_reg, software_crc);
-        // }
+        xSemaphoreGive(crc_mutex);
 
         return final_crc;
-        //return software_crc;
     }
-    else
-    {
-        return(0xffffffff);
-    }
+
+    return 0xFFFFFFFFu;
 }
 
 
