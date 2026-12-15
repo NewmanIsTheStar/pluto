@@ -18,49 +18,14 @@
 
 // external variables
 extern PICOFS_FD_T custom_fds[FS_MAX_FILE_DESCRIPTORS];
-#if FAKE_FLASH == 1
-FILE_TEST_T test_filesystem[FS_TEST_ROWS];
-#endif
+
 
 
 //static variables
 FILE_STATUS_T picofs_files[FS_NUM_FID]; 
 
 
-// /*!
-//  * \brief check if sequence number is the latest for given file name by scanning flash
-//  * 
-//  * \param[in]   filename     name to find
-//  * \param[in]   file_id      fid to find
-//  * 
-//  * \param[out]  sequence       pointer to file header
-//  *  *     
-//  * \return 0 if latest, 1 if not latest sequence
-//  */
-// int picofs_is_latest_file_sequence_from_flash(char *filename, uint8_t file_id, uint8_t sequence) 
-// {
-//     int islatest = 1;
-//     FILE_TRAILER_T *t = NULL;
 
-//     while(!picofs_iter_next_file(&t, false))
-//     {
-//         if (t)
-//         {
-//             if (((t->file_id == file_id) || (strcmp(t->name, filename) == 0)) && (t->file_sequence > sequence))
-//             {
-//                islatest = 0;  // we found a later sequence
-//                break;
-//             }
-//         }
-//         else
-//         {
-//             picofs_printf("picofs: error: next iter unexpectedly returned a NULL pointer without an error return value\n");
-//             break;
-//         }
-//     }
-
-//     return(islatest);
-// }
 
 /*!
  * \brief Check if sequence number is the latest in flash for a given FID (or filename)
@@ -181,28 +146,6 @@ int picofs_create_file_trailer(int fd, const char *name)
 }
 
 
-// /*!
-//  * \brief get a new file id
-//  * 
-//  * \return file_id or FS_INVALID_FID on failure
-//  */
-// uint8_t picofs_get_new_file_id(void)
-// {
-//     int i;
-//     int fid = FS_INVALID_FID;
-
-//     for(i=0; i<FS_NUM_FID; i++)
-//     {
-//         if (!picofs_files[i].valid)
-//         {
-//             // TODO: locking and claim fid as reserved but not valid yet
-//             fid = i;
-//             break;
-//         }
-//     }
-
-//     return(fid);
-// }
 /*!
  * \brief Allocate an unused file identifier not present in flash or currently open descriptors
  * 
@@ -217,13 +160,13 @@ uint8_t picofs_get_new_file_id(void)
             continue;
         }
 
-        // 1. Skip if FID has a valid trailer in flash
+        // skip if FID has a valid trailer in flash
         if (picofs_files[i].valid)
         {
             continue;
         }
 
-        // 2. Skip if any currently open file descriptor already claimed this FID
+        // skip if any currently open file descriptor already claimed this FID
         bool claimed_by_open_fd = false;
         for (int fd = 0; fd < FS_MAX_FILE_DESCRIPTORS; fd++)
         {
@@ -305,163 +248,7 @@ uint8_t picofs_find_file_at_location(char *search, FILE_TRAILER_T **trailer)
     return(file_id);
 }
 
-// /*!
-//  * \brief iterator function to move to the next file in flash searching backwards
-//  * \param[in]   current_file      pointer to current file or NULL to initiate new walk
-//  * 
-//  * \return 0 on success
-//  */
-// int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
-// {
-//     int not_found = 1;
-//     char *p = NULL;
-//     FILE_TRAILER_T *t = NULL;
 
-//     //ignore_crc = true;
-
-//     if (((char *)*current_file < FS_START) || ((char *)*current_file >= FS_END))
-//     {
-//         p = FS_END - 1 - sizeof(FILE_TRAILER_T);
-//     }
-//     else
-//     {
-//         p = (char *)*current_file;
-//     }
-
-//     // scan backwards through flash until we find next file
-//     do
-//     {
-//         t = (FILE_TRAILER_T *)p;
-
-//         // move to new location
-//         // we cannot ignore the crc when skipping over files as the corrupted file may have been overwritten with a new file
-//         if ((strncmp(t->magic_number, "pfs", 4) == 0) &&
-//             (t->picofs_version == FS_VERION) &&
-//             ((t->file_size >= sizeof(FILE_TRAILER_T)) && (t->file_size < FS_MAX_FILE_SIZE)) &&
-//             ((t->crc == picofs_calculate_crc32(((const uint8_t *)(p + sizeof(FILE_TRAILER_T) - t->file_size)), t->file_size - sizeof(FILE_TRAILER_T)))))
-//         {
-//             p = p - t->file_size; 
-//         }        
-//         else
-//         {
-//             p--;
-//         }
-
-//         // check if new location contains a file trailer
-//         t = (FILE_TRAILER_T *)p;
-//         if ((strncmp(t->magic_number, "pfs", 4) == 0) &&
-//             (t->picofs_version == FS_VERION) &&
-//             ((t->file_size >= sizeof(FILE_TRAILER_T)) && (t->file_size < FS_MAX_FILE_SIZE)) &&
-//             (ignore_crc || (t->crc == picofs_calculate_crc32(((const uint8_t *)(p + sizeof(FILE_TRAILER_T) - t->file_size)), t->file_size - sizeof(FILE_TRAILER_T)))))            
-//         {
-//             not_found = 0;
-//             break;
-//         }
-
-//     } while ((p >= FS_START) && not_found);
-    
-//     if (!not_found)
-//     {
-//         *current_file = (FILE_TRAILER_T *)p;
-
-//         // picofs_printf("picofs_iter_next_file: return: %s %d %p\n", t->name, not_found, *current_file);
-//     }
-//     else
-//     {
-//         // picofs_printf("picofs_iter_next_file: returning not found %d\n", not_found);
-//     }
-
-//     return(not_found);
-// }
-
-// /*!
-//  * \brief iterator function to move to the next file in flash searching backwards
-//  * \param[in]   current_file      pointer to current file or NULL to initiate new walk
-//  * 
-//  * \return 0 on success
-//  */
-// int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
-// {
-//     int not_found = 1;
-//     char *p = NULL;
-//     FILE_TRAILER_T *t = NULL;
-//     bool new_walk = false;
-
-//     if (!current_file)
-//     {
-//         return(1);
-//     }
-
-//     if (((char *)*current_file < FS_START) || ((char *)*current_file >= FS_END))
-//     {
-//         // Start at the highest 4-byte-aligned trailer slot in flash
-//         p = (char *)(((uintptr_t)(FS_END - sizeof(FILE_TRAILER_T))) & ~3u);
-//         new_walk = true;
-//     }
-//     else
-//     {
-//         // Align current pointer to 4-byte boundary as a defensive guard
-//         p = (char *)((uintptr_t)(*current_file) & ~3u);
-//     }
-
-//     // Scan backwards through flash until we find next file
-//     while (p >= FS_START)
-//     {
-//         if (!new_walk)
-//         {
-//             t = (FILE_TRAILER_T *)p;
-
-//             // If p is currently sitting on a valid file trailer, jump past this file first
-//             // (Cannot ignore CRC here because a corrupted file may have been overwritten by a valid one)
-//             if ((p <= (FS_END - sizeof(FILE_TRAILER_T))) &&
-//                 (strncmp(t->magic_number, "pfs", 4) == 0) &&
-//                 (t->picofs_version == FS_VERION) &&
-//                 ((t->file_size >= sizeof(FILE_TRAILER_T)) && (t->file_size < FS_MAX_FILE_SIZE)) &&
-//                 ((p + sizeof(FILE_TRAILER_T) - t->file_size) >= FS_START) &&
-//                 (t->crc == picofs_calculate_crc32(((const uint8_t *)(p + sizeof(FILE_TRAILER_T) - t->file_size)), t->file_size - sizeof(FILE_TRAILER_T))))
-//             {
-//                 // Subtract file_size and round down to 4-byte boundary to land on the
-//                 // exact 4-byte-aligned trailer slot immediately preceding this file's pre-padding
-//                 p = (char *)(((uintptr_t)(p - t->file_size)) & ~3u);
-//             }
-//             else
-//             {
-//                 p -= 4;
-//             }
-//         }
-//         else
-//         {
-//             // On the very first iteration of a new walk, check the initial slot directly
-//             // without skipping past it first
-//             new_walk = false;
-//         }
-
-//         if (p < FS_START)
-//         {
-//             break;
-//         }
-
-//         // Check if current location contains a valid file trailer
-//         t = (FILE_TRAILER_T *)p;
-//         if ((p <= (FS_END - sizeof(FILE_TRAILER_T))) &&
-//             (strncmp(t->magic_number, "pfs", 4) == 0) &&
-//             (t->picofs_version == FS_VERION) &&
-//             ((t->file_size >= sizeof(FILE_TRAILER_T)) && (t->file_size < FS_MAX_FILE_SIZE)) &&
-//             ((p + sizeof(FILE_TRAILER_T) - t->file_size) >= FS_START) &&
-//             (ignore_crc || (t->crc == picofs_calculate_crc32(((const uint8_t *)(p + sizeof(FILE_TRAILER_T) - t->file_size)), t->file_size - sizeof(FILE_TRAILER_T)))))
-//         {
-//             not_found = 0;
-//             break;
-//         }
-//     }
-
-//     if (!not_found)
-//     {
-//         *current_file = (FILE_TRAILER_T *)p;
-//     }
-
-//     return(not_found);
-// }
 
 static inline bool picofs_is_valid_trailer(const char *p, bool ignore_crc)
 {
@@ -517,13 +304,13 @@ int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
 
     if (((char *)*current_file < FS_START) || ((char *)*current_file >= FS_END))
     {
-        // Start at the highest 4-byte-aligned trailer slot in flash
+        // start at the highest 4-byte-aligned trailer slot in flash
         p = (char *)(((uintptr_t)(FS_END - sizeof(FILE_TRAILER_T))) & ~(uintptr_t)3u);
         new_walk = true;
     }
     else
     {
-        // Align current pointer to 4-byte boundary as a defensive guard
+        // align current pointer to 4-byte boundary as a defensive guard
         p = (char *)((uintptr_t)(*current_file) & ~(uintptr_t)3u);
     }
 
@@ -531,7 +318,7 @@ int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
     {
         if (!new_walk)
         {
-            // Jump past the current valid file (always verify CRC here so partially
+            // jump past the current valid file (always verify CRC here so partially
             // overwritten/corrupt regions are scanned word-by-word rather than skipped)
             if (picofs_is_valid_trailer(p, false))
             {
@@ -545,7 +332,7 @@ int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
         }
         else
         {
-            // On the first iteration of a new walk, inspect the initial slot directly
+            // on the first iteration of a new walk, inspect the initial slot directly
             new_walk = false;
         }
 
@@ -565,41 +352,6 @@ int picofs_iter_next_file(FILE_TRAILER_T **current_file, bool ignore_crc)
 }
 
 
-
-
-
-// /*!
-//  * \brief rebuild the global list of files
-//  *     
-//  * \return 0 on success
-//  */
-// int picofs_refresh_files(void) 
-// {
-//     int err = -1;
-//     FILE_TRAILER_T *current = NULL;
-
-//     memset(picofs_files, 0, sizeof(picofs_files));
-
-//     while(!picofs_iter_next_file(&current, /*true*/ false))  // FOR DEBUG allow files with bad CRC in cache
-//     {
-//         if (current)
-//         {
-//             picofs_files[current->file_id].valid = true;
-
-//             if (!picofs_files[current->file_id].trailer || (current->file_sequence >= picofs_files[current->file_id].trailer->file_sequence))
-//             {
-//                 picofs_files[current->file_id].trailer = current;
-//             }
-//         }
-//         else
-//         {
-//             picofs_printf("picofs: error: next iter unexpectedly returned a NULL pointer without an error return value\n");
-//             break;
-//         }
-//     }
-
-//     return(0);
-// }
 /*!
  * \brief Rebuild the global list of latest file trailers from flash
  *
@@ -619,7 +371,7 @@ int picofs_refresh_files(void)
             {
                 picofs_files[current->file_id].valid = true;
 
-                // Use strictly greater (>) so on identical sequence numbers the higher-address
+                // use strictly greater (>) so on identical sequence numbers the higher-address
                 // trailer encountered first in the backwards walk wins
                 if (!picofs_files[current->file_id].trailer ||
                     (current->file_sequence > picofs_files[current->file_id].trailer->file_sequence))
@@ -715,8 +467,6 @@ bool picofs_deleted_file_has_remnants_in_other_sectors(FILE_TRAILER_T *deleted_f
             {
                 remnant_file_end_sector = picofs_get_end_sector(current);
 
-                // if ((deleted_file_start_sector != picofs_get_start_sector(current)) || 
-                //     (deleted_file_start_sector != picofs_get_end_sector(current)))
                 if ((remnant_file_end_sector != deleted_file_end_sector) && !(current->file_status & STS_DELETED))
                 {
                     picofs_printf("picofs: deleted file %s [FID:%d SEQ:%d] with status %08b in sector %d has remnant in sector %d [FID:%d SEQ:%d]\n", deleted_file->name, deleted_file->file_id, deleted_file->file_sequence, deleted_file->file_status, deleted_file_end_sector, remnant_file_end_sector, current->file_id, current->file_sequence); 
@@ -779,41 +529,7 @@ bool picofs_is_filename_valid(const char *filename)
     return true; // All characters were alphanumeric
 }
 
-// /*!
-//  * \brief find old file in flash by fid and sequence
-//  * 
-//  * \param[in]   filename     name to find
-//  * \param[in]   file_id      fid to find
-//  * 
-//  * \param[out]  sequence       pointer to file header
-//  *  *     
-//  * \return 0 if latest, 1 if not latest sequence
-//  */
-// int picofs_find_old_file_in_flash(const char *filename, uint8_t file_id, uint8_t sequence, FILE_TRAILER_T **trailer) 
-// {
-//     bool found = false;
-//     FILE_TRAILER_T *t = NULL;
 
-//     while(!picofs_iter_next_file(&t, false))
-//     {
-//         if (t)
-//         {
-//             if (((t->file_id == file_id) || (strcmp(t->name, filename) == 0)) && (t->file_sequence == sequence))
-//             {
-//                found = true; 
-//                *trailer = t;
-//                break;
-//             }
-//         }
-//         else
-//         {
-//             picofs_printf("picofs: error: next iter unexpectedly returned a NULL pointer without an error return value\n");
-//             break;
-//         }
-//     }
-
-//     return(!found);
-// }
 /*!
  * \brief Find a specific historical version of a file in flash by FID (or filename) and sequence number
  * 

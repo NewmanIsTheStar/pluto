@@ -15,7 +15,7 @@ target_sources(picofs INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/picofs_mmap.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_flash.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_page.c
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_test.c  
+    # ${CMAKE_CURRENT_LIST_DIR}/picofs_test.c  
     ${CMAKE_CURRENT_LIST_DIR}/picofs_sector.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_defrag.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_list.c 

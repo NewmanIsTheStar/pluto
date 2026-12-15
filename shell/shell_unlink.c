@@ -51,6 +51,7 @@ int shell_do_unlink(SM_GENERIC_FILE_T *msg)
     // }
 
     // TODO: generic iteration function that takes a function pointer (remove in this case)
+    // TODO: we should be holding the mutex around this call (or put it inside -- probably better since this is the only caller)
     if (err = picofs_unlink_multiple(msg->filename))
     {
         shell_printf("rm: failed to delete %s\n", msg->filename);

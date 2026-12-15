@@ -18,53 +18,7 @@ extern int __real__write(int fd, const char *ptr, int len);
 extern int __real__read(int fd, char *ptr, int len);
 
 
-//TODO: Deal with sneaky calls occuring before file system is initialized -- unlikely but has occured with open http shell at boot
-//  In public wrappers, checking if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE)) 
-//  handles both pre-initialization calls and mutex timeouts in a single condition.  
 
-// // Hook for fopen()
-// int __wrap__open(const char *name, int flags, int mode) 
-// {
-//     int fd = -1;
-
-//     if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
-//     {
-//         errno = EAGAIN; // EBUSY / ETIME 
-//         return -1;
-//     }
-    
-//     // find a free slot in custom_fds
-//     for (int i = 0; i < FS_MAX_FILE_DESCRIPTORS; i++) 
-//     {
-//         if (!custom_fds[i].in_use) 
-//         {
-//             fd = i;
-//             break;
-//         }
-//     }
-    
-//     if (fd == -1) 
-//     {
-//         errno = ENFILE; // too many open files
-//         xSemaphoreGive(picofs_mutex);
-//         return -1;
-//     }
-
-//     custom_fds[fd].in_use = true;
-
-//     if (picofs_open_by_name(fd, (char *)name, flags))
-//     {
-//         // File not found
-//         errno = ENOENT; 
-//         custom_fds[fd].in_use = false;
-//         xSemaphoreGive(picofs_mutex);
-//         return -1;
-//     }
-
-//     xSemaphoreGive(picofs_mutex);
-    
-//     return fd + 3; 
-// }
 // Hook for open() / fopen()
 int __wrap__open(const char *name, int flags, int mode)
 {
@@ -76,7 +30,7 @@ int __wrap__open(const char *name, int flags, int mode)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -84,7 +38,7 @@ int __wrap__open(const char *name, int flags, int mode)
 
     int fd = -1;
 
-    // Find a free slot in custom_fds
+    // find a free slot in custom_fds
     for (int i = 0; i < FS_MAX_FILE_DESCRIPTORS; i++)
     {
         if (!custom_fds[i].in_use)
@@ -134,46 +88,7 @@ int __wrap_open(const char *name, int flags, ...)
     return __wrap__open(name, flags, mode);
 }
 
-// // Hook for fread()
-// /*!
-//  * \brief direct, unbuffered read from a low-level file descriptor
-//  *
-//  * \param fd   The file descriptor (e.g. 0 for standard input, or a value returned by open())
-//  * \param ptr  A pointer to the buffer memory where data will be stored
-//  * \param len  The maximum number of bytes to read
-//  * 
-//  * \return The number of bytes actually read (can be less than count), 0 on End-Of-File (EOF), or -1 on error
-//  */
-// int __wrap__read(int fd, char *ptr, int len) 
-// {
-//     int bytes_read = 0;
-//     int target_fd = fd - 3;
 
-//     if (fd < 3) 
-//     {
-//         if (fd == 0) 
-//         {
-//             // Forward stdin directly to the original SDK handler (UART/USB CDC)
-//             return __real__read(fd, ptr, len);
-//         }
-//         else
-//         {                
-//             return 0;
-//         }
-//     }
-    
-//     if (target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
-//     {
-//         errno = EBADF;
-//         return -1;
-//     }
-
-//     bytes_read = picofs_read(target_fd, ptr, len);
-
-//     //custom_fds[target_fd].data_offset += bytes_read;  THIS IS DONE IS picofs_read()
-
-//     return(bytes_read); 
-// }
 // Hook for read() / fread()
 /*!
  * \brief Direct, unbuffered read from a low-level file descriptor
@@ -196,7 +111,7 @@ int __wrap__read(int fd, char *ptr, int len)
     {
         if (fd == 0)
         {
-            // Forward stdin directly to the original SDK handler without holding picofs_mutex
+            // forward stdin directly to the original SDK handler without holding picofs_mutex
             return __real__read(fd, ptr, len);
         }
 
@@ -211,7 +126,7 @@ int __wrap__read(int fd, char *ptr, int len)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -225,40 +140,6 @@ int __wrap__read(int fd, char *ptr, int len)
 }
 
 
-
-// // Hook for fwrite()
-// /*!
-//  * \brief write from a low-level file descriptor
-//  *
-//  * \param fd   The file descriptor (e.g. 1 for standard output, or a value returned by open())
-//  * \param ptr  A pointer to the buffer memory where data will be stored
-//  * \param len  The maximum number of bytes to read
-//  * 
-//  * \return The number of bytes actually written (can be less than count), 0 on End-Of-File (EOF), or -1 on error
-//  */
-// int __wrap__write(int fd, char *ptr, int len) 
-// {
-//     int bytes_written = 0;
-//     int target_fd = fd - 3;    
-
-//     // retain SDK standard output routing for printf via stdout/stderr (1 and 2)
-//     if (fd == 1 || fd == 2) 
-//     {
-//         // forward directly to the original SDK/Newlib handler
-//         return __real__write(fd, ptr, len);
-//     }
-
-//     if (target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
-//     {
-//         errno = EBADF;
-//         return -1;
-//     }
-
-//     bytes_written = picofs_write(target_fd, ptr, len);
-
-//     return(bytes_written);
-// }
-
 // Hook for write() / fwrite()
 /*!
  * \brief Write to a low-level file descriptor
@@ -271,7 +152,7 @@ int __wrap__read(int fd, char *ptr, int len)
  */
 int __wrap__write(int fd, char *ptr, int len)
 {
-    // Retain SDK standard output routing for printf via stdout/stderr (1 and 2) without holding picofs_mutex
+    // retain SDK standard output routing for printf via stdout/stderr (1 and 2) without holding picofs_mutex
     if ((fd == 1) || (fd == 2))
     {
         return __real__write(fd, ptr, len);
@@ -290,7 +171,7 @@ int __wrap__write(int fd, char *ptr, int len)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -303,28 +184,7 @@ int __wrap__write(int fd, char *ptr, int len)
     return bytes_written;
 }
 
-
-// // Hook for fseek()  
-// /*!
-//  * \brief repositions the file offset of the open file fd to offset (ptr?) according to the directive whence (dir?)
-//  *
-//  * \param fd   The file descriptor (e.g., 0 for standard input, or a value returned by open())
-//  * \param ptr  called offset in posix api used by applications
-//  * \param dir  called whence in posix api used by applicaitons
-//  * 
-//  * \return The number of bytes actually read (can be less than count), 0 on End-Of-File (EOF), or -1 on error
-//  */
-// int __wrap__lseek(int fd, int ptr, int dir) 
-// {
-//     int target_fd = fd - 3;
-//     if (fd < 3 || target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
-//     {
-//         errno = EBADF;
-//         return -1;
-//     }
     
-//     return (picofs_lseek(target_fd, ptr, dir));
-// }
 // Hook for lseek() / fseek()
 /*!
  * \brief Repositions the file offset of the open file descriptor fd
@@ -350,7 +210,7 @@ int __wrap__lseek(int fd, int ptr, int dir)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -364,29 +224,6 @@ int __wrap__lseek(int fd, int ptr, int dir)
 }
 
 
-// // Hook for fclose()
-// int __wrap__close(int fd) 
-// {
-//     int target_fd = fd - 3;
-    
-//     if (fd < 3 || target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
-//     {
-//         errno = EBADF;
-//         return -1;
-//     }
-
-//     if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
-//     {    
-//         picofs_close(target_fd);
-    
-//         custom_fds[target_fd].in_use = false;
-
-//         xSemaphoreGive(picofs_mutex);
-//     }
-
-//     return 0;
-// }
-
 // Hook for close() / fclose()
 int __wrap__close(int fd)
 {
@@ -398,7 +235,7 @@ int __wrap__close(int fd)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -413,7 +250,7 @@ int __wrap__close(int fd)
 
     int err = picofs_close(target_fd);
 
-    // Keep slot marked in_use if close was postponed until active mmap() mappings are unmapped
+    // keep slot marked in_use if close was postponed until active mmap() mappings are unmapped
     if (!custom_fds[target_fd].mmap_delayed_close)
     {
         custom_fds[target_fd].in_use = false;
@@ -437,29 +274,7 @@ int __wrap_close(int fd)
     return __wrap__close(fd); 
 }
 
-// // Hook for fstat()
-// int __wrap__fstat(int fd, struct stat *st) 
-// {
-//     int file_size;
-//     int target_fd = fd - 3;
 
-//     if (fd < 3 || target_fd >= FS_MAX_FILE_DESCRIPTORS || !custom_fds[target_fd].in_use) 
-//     {
-//         errno = EBADF;
-//         return -1;
-//     }
-
-//     file_size = picofs_get_file_size_from_fd(target_fd);
-
-//     if (file_size >=0)
-//     {
-//         st->st_size = file_size;
-//     }
-//     st->st_mode = S_IFREG; // Flag as a regular file
-
-
-//     return 0;
-// }
 // Hook for fstat()
 int __wrap__fstat(int fd, struct stat *st)
 {
@@ -471,7 +286,7 @@ int __wrap__fstat(int fd, struct stat *st)
 
     memset(st, 0, sizeof(*st));
 
-    // Handle stdin, stdout, stderr as character devices for newlib stdio buffering
+    // handle stdin, stdout, stderr as character devices for newlib stdio buffering
     if ((fd >= 0) && (fd < 3))
     {
         st->st_mode = S_IFCHR;
@@ -490,7 +305,7 @@ int __wrap__fstat(int fd, struct stat *st)
     int file_size = -1;
     uint32_t status = 0;
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
+    if (picofs_mutex && (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) == pdTRUE))
     {
         if (custom_fds[target_fd].in_use)
         {
@@ -504,6 +319,7 @@ int __wrap__fstat(int fd, struct stat *st)
         errno = EBUSY;
         return -1;
     }
+
 
     if (file_size < 0)
     {
@@ -523,24 +339,11 @@ int __wrap__fstat(int fd, struct stat *st)
 
 int _isatty(int fd) 
 {
-    if (fd < 3) return 1; // Stdin, stdout, stderr are tty devices
+    if (fd < 3) return 1; // stdin, stdout, stderr are tty devices
     return 0;
 }
 
-// // Hook for unlink
-// int __wrap__unlink(const char *name) 
-// {
-//     int err = -1;
 
-//     if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) == pdTRUE)
-//     {  
-//         err = picofs_unlink_by_name(name);
-
-//         xSemaphoreGive(picofs_mutex);
-//     }
-
-//     return(err);
-// }
 // Hook for unlink() / remove()
 int __wrap__unlink(const char *name)
 {
@@ -550,7 +353,7 @@ int __wrap__unlink(const char *name)
         return -1;
     }
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -573,13 +376,7 @@ int __wrap_rename(const char *old_path, const char *new_path)
     return 0;
 }
 
-// // Hook for stat
-// int _stat(const char *filepath, struct stat *st) 
-// {    
-//     st->st_size = picofs_get_file_size((char *)filepath);
 
-//     return 0;
-// }
 // Hook for stat() (rename to __wrap__stat if -Wl,--wrap=_stat is enabled in CMake)
 int _stat(const char *filepath, struct stat *st)
 {
@@ -597,7 +394,7 @@ int _stat(const char *filepath, struct stat *st)
 
     memset(st, 0, sizeof(*st));
 
-    if (xSemaphoreTake(picofs_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)
+    if (!picofs_mutex || (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) != pdTRUE))
     {
         errno = EAGAIN;
         return -1;
@@ -638,7 +435,7 @@ int __wrap_ftruncate(int fd, off_t length)
 
     if (length < 0) 
     {
-        errno = EINVAL; // Invalid argument
+        errno = EINVAL; // invalid argument
         return -1;
     }
 
@@ -646,7 +443,7 @@ int __wrap_ftruncate(int fd, off_t length)
     
     if (result != 0) 
     {
-        errno = EIO; // Or map to a more specific error like ENOSPC (No space left)
+        errno = EIO; 
         return -1;
     }
 
@@ -668,7 +465,7 @@ int __wrap_access(const char *path, int amode)
 // #include <errno.h>
 
 // /**
-//  * 1. The Internal Newlib Reentrant Wrapper
+//  * The Internal Newlib Reentrant Wrapper
 //  * This gets hit by internal Newlib operations.
 //  */
 // int __wrap__ftruncate_r(struct _reent *r, int fd, off_t length) {
@@ -689,7 +486,7 @@ int __wrap_access(const char *path, int amode)
 // }
 
 // /**
-//  * 2. The Standard POSIX Wrapper
+//  * The Standard POSIX Wrapper
 //  * This gets hit if your application code calls ftruncate(fd, length) directly.
 //  */
 // int __wrap_ftruncate(int fd, off_t length) {
