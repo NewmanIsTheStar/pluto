@@ -4,26 +4,26 @@ add_library(project::picofs ALIAS picofs)
 
 # source files
 target_sources(picofs INTERFACE
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_wrap.c  
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_read.c  
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_open.c
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_write.c
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_cache.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_close.c
     ${CMAKE_CURRENT_LIST_DIR}/picofs_copy.c   
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_rename.c   
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_unlink.c
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_mmap.c 
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_flash.c 
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_page.c
-    # ${CMAKE_CURRENT_LIST_DIR}/picofs_test.c  
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_sector.c 
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_defrag.c 
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_list.c 
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_file.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_crc.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_defrag.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_file.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_flash.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_ftruncate.c  
-    ${CMAKE_CURRENT_LIST_DIR}/picofs_cache.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_initialize.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_list.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_mmap.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_open.c
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_page.c
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_read.c 
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_rename.c   
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_sector.c 
     ${CMAKE_CURRENT_LIST_DIR}/picofs_seek.c               
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_unlink.c
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_wrap.c  
+    ${CMAKE_CURRENT_LIST_DIR}/picofs_write.c
 )
 
 # headers

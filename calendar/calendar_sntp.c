@@ -16,93 +16,99 @@
 
 
 // global variable
-uint32_t unix_time = 0;
+volatile uint32_t unix_time = 0;
 
 // static variables
 static uint32_t unix_time_delta_in_ticks = 0;
-static long int sntp_update_counter = 0;
+static uint32_t sntp_update_counter = 0;
 
 
 /*!
  * \brief Set fake RTC -- called by lwip sntp code when a time update is received
  *
  */
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+#include <stdbool.h>
+
+
+
 int8_t rtc_set_datetime(uint32_t sec)
 {
-   // try to prevent time going backwards   
-   if (sec >= unix_time)
-   {
-      unix_time = sec; // must be atomic!
-   }
-   else
-   {
-      // our local time is ahead of ntp so record delta in ticks
-      unix_time_delta_in_ticks = (unix_time - sec) *1000;
+    taskENTER_CRITICAL();
 
-      // if delta is huge a step change is necessary
-      if (unix_time_delta_in_ticks > 60000)
-      {
-         unix_time = sec; // time goes backwards!
-         unix_time_delta_in_ticks = 0;
-      }
-   }
+    uint32_t current = unix_time;
 
-   sntp_update_counter++;   // used to monitor sntp connectivity
+    if (sec >= current)
+    {
+        __atomic_store_n(&unix_time, sec, __ATOMIC_RELAXED);
+        unix_time_delta_in_ticks = 0;
+    }
+    else
+    {
+        uint32_t diff_sec = current - sec;
 
-   return(1);
+        // Check in seconds first to prevent uint32_t overflow when multiplying by 1000
+        if (diff_sec > 60)
+        {
+            __atomic_store_n(&unix_time, sec, __ATOMIC_RELAXED);
+            unix_time_delta_in_ticks = 0;
+        }
+        else
+        {
+            unix_time_delta_in_ticks = diff_sec * 1000;
+        }
+    }
+
+    sntp_update_counter++;
+
+    taskEXIT_CRITICAL();
+
+    return 1;
 }
 
-
-/*!
- * \brief Update fake rtc  -- this should be called at least once per second to maintain unix_time between sntp updates
- *
- * This should only be called from one task!
- */
 uint32_t rtc_update(void)
 {
-   TickType_t current_tick;
-   TickType_t increment;
-   static TickType_t last_tick = 0;
-   static bool initialized = false;   
+    static TickType_t last_tick = 0;
+    static bool initialized = false;
 
-   current_tick = xTaskGetTickCount();
+    TickType_t current_tick = xTaskGetTickCount();
 
-   if(!initialized)
-   {
-      last_tick = current_tick;
-      initialized = true;
-   }
-   else
-   {
-      increment = (current_tick - last_tick);
+    if (!initialized)
+    {
+        last_tick = current_tick;
+        initialized = true;
+        return 0;
+    }
 
-      // check if clock shaving required
-      if (unix_time_delta_in_ticks)
-      {
-         if (increment > 200)
-         {
-            if (unix_time_delta_in_ticks > 100)
-            {
-               // shave 100 ms
-               increment -= 100;  
-               unix_time_delta_in_ticks -= 100;
-            } 
-            else if (unix_time_delta_in_ticks > 0)
-            {
-               // shave remaining ms
-               increment -= unix_time_delta_in_ticks;  
-               unix_time_delta_in_ticks = 0;            
-            }    
-         }
-      }
-           
-      increment /= 1000;
-      last_tick += increment*1000;   // avoid accumulating rounding errors
-      unix_time += increment;        // must be atomic!
-   }
+    taskENTER_CRITICAL();
 
-   return(unix_time_delta_in_ticks);
+    TickType_t elapsed = current_tick - last_tick;
+
+    // Shave up to 100 ms per update when elapsed > 200 ms
+    if (unix_time_delta_in_ticks > 0 && elapsed > 200)
+    {
+        uint32_t shave = (unix_time_delta_in_ticks > 100) ? 100 : unix_time_delta_in_ticks;
+        elapsed -= shave;
+        last_tick += shave; // Consume the shaved ticks so they aren't re-counted next call
+        unix_time_delta_in_ticks -= shave;
+    }
+
+    uint32_t inc_sec = elapsed / 1000;
+    if (inc_sec > 0)
+    {
+        last_tick += inc_sec * 1000;
+        __atomic_fetch_add(&unix_time, inc_sec, __ATOMIC_RELAXED);
+    }
+
+    uint32_t remaining_delta = unix_time_delta_in_ticks;
+
+    taskEXIT_CRITICAL();
+
+    return remaining_delta;
 }
+
 
 /*!
  * \brief Get seconds part of the current real time

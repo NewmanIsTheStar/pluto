@@ -18,7 +18,7 @@
 
 
 // global variable
-extern uint32_t unix_time;
+extern volatile uint32_t unix_time;
 
 
 /*!

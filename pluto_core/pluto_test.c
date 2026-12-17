@@ -39,10 +39,10 @@
 
 
 // external variables
-extern uint32_t unix_time;
-extern APP_CONFIG_T config;
+extern volatile uint32_t unix_time;
+//extern APP_CONFIG_T config;
 extern SYS_WEB_VARIABLES_T sys_web;
-extern WORKER_TASK_T worker_tasks[];
+//extern WORKER_TASK_T worker_tasks[];
 
 
 // static variable

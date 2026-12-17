@@ -7,7 +7,7 @@ target_sources(system INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/system_cgi.c  
     ${CMAKE_CURRENT_LIST_DIR}/system_config.c  
     ${CMAKE_CURRENT_LIST_DIR}/system_ssi.c
-    ${CMAKE_CURRENT_LIST_DIR}/system_web.c                          
+    ${CMAKE_CURRENT_LIST_DIR}/system_web.c                        
 )
 
 # headers

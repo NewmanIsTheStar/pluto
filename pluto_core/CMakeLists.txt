@@ -34,6 +34,7 @@ target_link_libraries(pluto_core INTERFACE
     ping
     shell
     system
+    shared_data
     udp
     utility
     watchdog

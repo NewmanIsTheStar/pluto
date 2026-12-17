@@ -17,10 +17,10 @@
 #include "utility.h"
 
 
-//extern APP_CONFIG_T config;
+////extern APP_CONFIG_T config;
 
 // global variable
-extern uint32_t unix_time;
+extern volatile uint32_t unix_time;
 
 
 extern int daylight_saving_start_month;

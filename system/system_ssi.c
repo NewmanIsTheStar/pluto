@@ -20,9 +20,9 @@
 #endif
 
 
-extern uint32_t unix_time;
+extern volatile uint32_t unix_time;
 extern SYS_WEB_VARIABLES_T sys_web;
-extern APP_CONFIG_T config;
+//extern APP_CONFIG_T config;
 
 
 // array of pointers to SSI string constants

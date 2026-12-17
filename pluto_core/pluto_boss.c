@@ -36,6 +36,7 @@
 #include "calendar.h"
 #include "system_web.h"
 #include "ssi.h"
+#include "shared_data.h"
 
 #define WATCHDOG_TASK_PRIORITY          ( 0 + 1UL )
 #define PAUSE_FOR_INITIAL_SNTP_RESPONSE (1)
@@ -45,7 +46,7 @@
 REBOOT_REASON_T __uninitialized_ram(reboot_reason);
 
 // external variables
-extern uint32_t unix_time;
+extern volatile uint32_t unix_time;
 extern SYS_WEB_VARIABLES_T sys_web;
 extern WORKER_TASK_T worker_tasks[];
 
@@ -84,16 +85,9 @@ void boss_task(__unused void *params)
     // initialize file system
     picofs_initialize();
 
-        {
-        uint32_t test_crc = picofs_calculate_crc32((const uint8_t *)"123456789", 9);
-        if (test_crc == 0xCBF43926)
-        {
-            printf("CRC test succes: %08x\n", test_crc);        
-        }
-        else
-        {
-            printf("CRC test fail: %08x\n", test_crc);    
-        }
+    if (!shared_data_locks_init())
+    {
+        printf("Failed to create mutexes for shared data (configuration and web data access by multiple tasks).\n");
     }
 
     printf("Searching for configuration...\n");

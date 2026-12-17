@@ -106,6 +106,7 @@ int check_watchdog_reboot(void)
     static int watchdog_reset = -1;
     static bool syslog_sent = false;
     static bool web_page_updated = false;
+    char tmp[sizeof(sys_web.watchdog_timestring)];
 
     if (watchdog_reset < 0)
     {

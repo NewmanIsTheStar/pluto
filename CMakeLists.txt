@@ -58,6 +58,7 @@ add_subdirectory(udp)
 add_subdirectory(utility)
 add_subdirectory(watchdog)
 add_subdirectory(basic)
+add_subdirectory(shared_data)
 
 
 # if(PICO_BOARD STREQUAL "pico_w")

@@ -20,11 +20,10 @@ int picofs_find_file_in_flash(const char *filename, uint8_t fid, FILE_TRAILER_T 
 // external variables
 extern PICOFS_FD_T custom_fds[FS_MAX_FILE_DESCRIPTORS];
 extern FILE_STATUS_T picofs_files[FS_NUM_FID]; 
+extern SemaphoreHandle_t picofs_mutex;
 
 // global variable
-int tab_completion_sequence = 1;  // used to track changes to filesystem for shell tab-completion
-SemaphoreHandle_t picofs_mutex = NULL;
-SemaphoreHandle_t crc_mutex = NULL;
+
 
 //static variables
 
@@ -398,7 +397,6 @@ int picofs_find_file(const char *filename, uint8_t fid, FILE_TRAILER_T **trailer
         err = picofs_find_old_file_in_flash(filename, fid, (uint8_t)j, trailer);
     }
 
-    printf("Returning err = %d\n", err);
     return err;
 }
 
@@ -507,63 +505,67 @@ bool picofs_is_file_deleted_from_cache(uint8_t file_id)
 
 
 
-int picofs_initialize(void)
-{
-    int err = 0;
-    static bool init_fds = true;
+// int picofs_initialize(void)
+// {
+//     int err = 0;
+//     static bool init_fds = true;
 
-    // track file system changes for shell tab-completion of file names
-    tab_completion_sequence = 1;
+//     // check file system location is sane
+//     assert(FS_START%FS_EXE_BLOCK_SIZE == 0);
+//     assert(FS_SIZE%FS_SECTOR_SIZE == 0);
 
-    // zero out all file descriptors once before using file system
-    if (init_fds)
-    {
-        memset((void *)custom_fds, 0, sizeof(custom_fds));
+//     // track file system changes for shell tab-completion of file names
+//     tab_completion_sequence = 1;
 
-        for (int i = 0; i < FS_MAX_FILE_DESCRIPTORS; i++)
-        {
-            custom_fds[i].rollover_fid = FS_INVALID_FID;
-        }
+//     // zero out all file descriptors once before using file system
+//     if (init_fds)
+//     {
+//         memset((void *)custom_fds, 0, sizeof(custom_fds));
 
-        init_fds = false;
-    }
+//         for (int i = 0; i < FS_MAX_FILE_DESCRIPTORS; i++)
+//         {
+//             custom_fds[i].rollover_fid = FS_INVALID_FID;
+//         }
 
-    if (!picofs_mutex)
-    {
-        picofs_mutex = xSemaphoreCreateMutex();
-        if (!picofs_mutex)
-        {
-            picofs_printf("picofs: init: failed to create file system mutex **FUBAR**\n");
-            err = -99;
-        }
-    }
+//         init_fds = false;
+//     }
 
-    if (!err && !crc_mutex)
-    {
-        crc_mutex = xSemaphoreCreateMutex();
-        if (!crc_mutex)
-        {
-            picofs_printf("picofs: init: failed to create crc mutex **FUBAR**\n");
-            err = -101;
-        }
-    }
+//     if (!picofs_mutex)
+//     {
+//         picofs_mutex = xSemaphoreCreateMutex();
+//         if (!picofs_mutex)
+//         {
+//             picofs_printf("picofs: init: failed to create file system mutex **FUBAR**\n");
+//             err = -99;
+//         }
+//     }
 
-    if (!err)
-    {
-        if (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) == pdTRUE)
-        {
-            // Scan flash and cache pointers to all valid latest files
-            picofs_refresh_files();
-            xSemaphoreGive(picofs_mutex);
-        }
-        else
-        {
-            err = -102;
-        }
-    }
+//     if (!err && !crc_mutex)
+//     {
+//         crc_mutex = xSemaphoreCreateMutex();
+//         if (!crc_mutex)
+//         {
+//             picofs_printf("picofs: init: failed to create crc mutex **FUBAR**\n");
+//             err = -101;
+//         }
+//     }
 
-    return err;
-}
+//     if (!err)
+//     {
+//         if (xSemaphoreTake(picofs_mutex, PICOFS_MUTEX_TIMEOUT) == pdTRUE)
+//         {
+//             // Scan flash and cache pointers to all valid latest files
+//             picofs_refresh_files();
+//             xSemaphoreGive(picofs_mutex);
+//         }
+//         else
+//         {
+//             err = -102;
+//         }
+//     }
+
+//     return err;
+// }
 
 
 

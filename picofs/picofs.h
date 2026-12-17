@@ -1,43 +1,26 @@
 #ifndef PICOFS_H
 #define PICOFS_H
 
-// set this to 1 to direct text output to the http shell (TODO: move switch to CMakeLists.txt)
-#define USE_HTTP_SHELL (1)
+#if __has_include("picofs_config.h")
+    // application proviced configuration
+    #include "picofs_config.h"
+#else
+    
+    #warning No configuration provided by application.  Using defaults.
+    #include "picofs_default_config.h" 
+#endif
 
-// set this to 1 to use a chunk of RAM to simulate flash for testing/development purposes
-#define FS_FAKE_FLASH (0)
 
-// uncached and untranslated file system access to flash
-// Explanation: the file system always sees flash at the same location even when the executable code  
-// is using address translation to run from a non-standard location (aka "virtual memory")
-#define FS_BASE XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE 
-
-// set this to 1 if FS_BASE is set to use cache when the file system accesses flash (this will slow code execution)
-#define FLASH_CACHE_DUPLICATION_POSSIBLE (0)
 
 // file system location and sizing
-#if FS_FAKE_FLASH == 1
-#define FS_SECTOR_SIZE (1024)
-#define FS_EXE_BLOCK_SIZE (1024)
-#define FS_TEST_ROWS (128)
-#define FS_FLASH_BASE ((char *)(&test_filesystem))
-#define FS_START ((char *)(&test_filesystem))
-#define FS_END ((char *)(&test_filesystem) + sizeof(test_filesystem))
-#define FS_SIZE (sizeof(test_filesystem))
-#define FS_NUM_SECTORS (FS_SIZE/FS_SECTOR_SIZE)
-#define FS_FILE_CACHE_MAX (16*1024)
-#define FS_FILE_CACHE_MIN (4*1024)
-#else
 #define FS_SECTOR_SIZE (4096)
 #define FS_EXE_BLOCK_SIZE (64*1024)
 #define FS_FLASH_BASE (FS_BASE)
-#define FS_START ((char *)(FS_BASE + (PICO_FLASH_SIZE_BYTES/2)))
-#define FS_END ((char *)(FS_BASE + PICO_FLASH_SIZE_BYTES - (2*FLASH_SECTOR_SIZE)))
-#define FS_SIZE (FS_END - FS_START)
+#define FS_END ((char *)(FS_START + FS_SIZE))
 #define FS_NUM_SECTORS (FS_SIZE/FS_SECTOR_SIZE)
 #define FS_FILE_CACHE_MAX (16*1024)
 #define FS_FILE_CACHE_MIN (4*1024)
-#endif
+
 
 #ifndef USEFUL_MACROS
 #define USEFUL_MACROS
@@ -98,11 +81,7 @@
 #define STS_PADDING0   (BIT6)
 #define STS_PADDING1   (BIT7)
 
-// REAL FLASH
-// #define FLASH_SCAN_START (0x10000000UL)
-// #define FLASH_SCAN_END (0x10000000UL + PICO_FLASH_SIZE_BYTES)
-
-// FAKE FLASH
+// flash range searched for files
 #define FLASH_SCAN_START FS_START
 #define FLASH_SCAN_END FS_END
 

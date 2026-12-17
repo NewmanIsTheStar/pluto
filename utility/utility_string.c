@@ -15,7 +15,7 @@
 //prototype
 
 // external variables
-extern APP_CONFIG_T config;
+//extern APP_CONFIG_T config;
 extern SYS_WEB_VARIABLES_T sys_web;
 
 //global

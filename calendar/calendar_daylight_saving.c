@@ -24,7 +24,7 @@ int string_to_mow(char *string, int length);
 
 
 // extern variable
-extern uint32_t unix_time;
+extern volatile uint32_t unix_time;
 
 
 int daylight_saving_start_month;
