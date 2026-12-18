@@ -19,20 +19,6 @@
 #include "application_cgi.h"
 #include "shell_message.h"
 
-// typedef const char *(*tMYCGIHandler)(int iIndex, int iNumParams, char *pcParam[], char *pcValue[], WEB_SESSION_STATE_T *connection_state);
-// typedef struct
-// {
-//     const char *pcCGIName;
-//     tMYCGIHandler pfnCGIHandler;
-// } MY_CGI_T;
-
-// //extern APP_CONFIG_T config;
-extern SYS_WEB_VARIABLES_T sys_web;
-// //extern WORKER_TASK_T worker_tasks[];
-
-//extern char current_calendar_web_page[50];
-// extern char *current_calendar_web_page;
-
 
 
 /*!
@@ -792,11 +778,9 @@ const char * cgi_mqtt_handler(int iIndex, int iNumParams, char *pcParam[], char 
 const char * cgi_basic_run_handler(int iIndex, int iNumParams, char *pcParam[], char *pcValue[], WEB_SESSION_STATE_T *connection_state)
 {
     int i = 0;
-    //int whole_part = 0;
-    //int tenths_part = 0;
     char *param = NULL;
     char *value = NULL;
-    //int new_value = 0;
+
        
     //dump_parameters(iIndex, iNumParams, pcParam, pcValue);
     printf("cgi_basic_run_handler\n");
@@ -816,12 +800,10 @@ const char * cgi_basic_run_handler(int iIndex, int iNumParams, char *pcParam[], 
         i++;
     }
 
-    // tell hc_task to run the script
-    //hc_queue_send(HC_CMD_BASIC_SCRIPT);
+    // run the script
     shell_queue_basic_script(NULL);
 
     // Send the next page back to the user
-    //config_changed();
     return "/basic.shtml";
 }
 

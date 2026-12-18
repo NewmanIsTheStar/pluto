@@ -33,6 +33,9 @@ typedef struct SYS_WEB_VARIABLES
   char mqtt_client_name[64];        
 } SYS_WEB_VARIABLES_T;                  //remember to add initialization code when adding to this structure !!!
 
+
+extern SYS_WEB_VARIABLES_T sys_web;
+
 int system_web_init(void);
 
 #endif

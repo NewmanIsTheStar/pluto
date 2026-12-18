@@ -10,7 +10,7 @@
 
 //#define DEBUG_UDP_MESSAGES
 
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 
 /*!
  * \brief create a socket for UDP communication

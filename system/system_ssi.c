@@ -9,20 +9,16 @@
 #include "lwip/apps/httpd.h"
 #include "calendar.h"
 #include "utility.h"
-#include "application_config.h"
+// #include "application_config.h"
 #include "pluto.h"
 #include "system_web.h"
-//#include "hc_task.h"
 #include "system_ssi.h"
 
 #ifdef USE_GIT_HASH_AS_VERSION
 #include "githash.h"
 #endif
 
-
 extern volatile uint32_t unix_time;
-extern SYS_WEB_VARIABLES_T sys_web;
-//extern APP_CONFIG_T config;
 
 
 // array of pointers to SSI string constants
@@ -57,10 +53,12 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen, void *connection_s
     {
         case SSI_time: // time
         {
-            if(!get_timestamp(timestamp, sizeof(timestamp), false, false)) {
+            if(!get_timestamp(timestamp, sizeof(timestamp), false, false)) 
+            {
                 printed = snprintf(pcInsert, iInsertLen, "%s", timestamp);
             }
-            else {
+            else 
+            {
                 printed = snprintf(pcInsert, iInsertLen, "Time unavailable");   
             }
         }

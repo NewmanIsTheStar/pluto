@@ -15,7 +15,7 @@
 #include "picofs.h"
 #include "system_web.h"
 
-extern SYS_WEB_VARIABLES_T sys_web; 
+//extern SYS_WEB_VARIABLES_T sys_web; 
 extern MessageBufferHandle_t xMessageBuffer;
 extern const char *editor_text;
 

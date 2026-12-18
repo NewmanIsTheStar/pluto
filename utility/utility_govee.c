@@ -17,8 +17,8 @@
 //prototype
 
 // external variables
-extern SYS_WEB_VARIABLES_T sys_web;
-extern APP_WEB_VARIABLES_T app_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
+//extern APP_WEB_VARIABLES_T app_web;
 
 //global
 

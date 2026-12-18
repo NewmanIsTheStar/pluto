@@ -15,7 +15,7 @@ int get_socket(char *address_string, int port, int type);
 
 // external variables
 //extern APP_CONFIG_T config;
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 
 //global
 ip_addr_t dns_cache_response;  //temporary need per thread/ per call variable

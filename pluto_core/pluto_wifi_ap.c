@@ -39,7 +39,7 @@
 
 
 // external variables
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 extern bool restart_requested;
 
 

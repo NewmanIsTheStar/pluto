@@ -36,7 +36,7 @@ typedef enum
 
 // external variables
 extern volatile uint32_t unix_time;
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 extern int tab_completion_sequence; 
 
 // prototypes

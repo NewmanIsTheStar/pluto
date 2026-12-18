@@ -18,7 +18,7 @@
 
 // external variables
 extern WORKER_TASK_T worker_tasks[];
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 
 /*!
  * \brief Tell watchdog taskdog task that we are alive!

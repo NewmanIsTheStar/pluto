@@ -74,7 +74,7 @@ int pluto_initialize_uf2_buffer(void);
 #define DOWNLOAD_BUFFER_LEN 1600
 
 // extern variables
-extern SYS_WEB_VARIABLES_T sys_web;
+//extern SYS_WEB_VARIABLES_T sys_web;
 
 // static variables
 static int download_position = 0;
