@@ -8,6 +8,7 @@
 
 #include <limits.h>
 
+#define SYS_CONFIG_FILE_NAME "system.cfg"
 
 // device personality
 typedef enum

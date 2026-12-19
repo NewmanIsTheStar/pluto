@@ -8,6 +8,7 @@
 // be cautious what you include here lwip and fcntl have some important conflicts related to BSD / sockets
 
 #include "lwip/sockets.h"
+#include "system_config.h"
 #include "application_config.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -38,20 +39,20 @@ int config_write(void)
 
 
     #ifdef DISABLE_CONFIG_WRITE
-    printf("Configuration Writes are disabled!\n");
+        printf("Configuration Writes are disabled!\n");
     #else
-    // write configuration to flash if altered recently
-    if (config_dirty(true))
-    {
-        // wait for 5 second period with no config changes
-        do 
+        // write configuration to flash if altered recently
+        if (config_dirty(true))
         {
-            SLEEP_MS(5000);
-        } while (config_dirty(true));
+            // wait for 5 second period with no config changes
+            do 
+            {
+                SLEEP_MS(5000);
+            } while (config_dirty(true));
 
-        config_sync_changes("system.cfg", sys, sizeof(SYSTEM_CONFIG_T), syscfg_info, syscfg_info_rows);
-        config_sync_changes(APP_CONFIG_FILE_NAME, cfg, sizeof(APP_CONFIG_T), appcfg_info, appcfg_info_rows);        
-    }  
+            config_sync_changes(SYS_CONFIG_FILE_NAME, sys, sizeof(SYSTEM_CONFIG_T), syscfg_info, syscfg_info_rows);
+            config_sync_changes(APP_CONFIG_FILE_NAME, cfg, sizeof(APP_CONFIG_T),    appcfg_info, appcfg_info_rows);        
+        }  
     #endif
 
     return(err);
