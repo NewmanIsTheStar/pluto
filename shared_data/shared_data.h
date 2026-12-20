@@ -193,13 +193,13 @@ static inline SemaphoreHandle_t _generic_mutex_acquire(SemaphoreHandle_t mtx, Ti
 #define SYS_CFG_COPY(dest_ptr) SHARED_GET_COPY(sys_cfg_mutex, sys, (dest_ptr), portMAX_DELAY)
 #define SYS_CFG_SWAP(new_p, old_out) SHARED_REPLACE_PTR(sys_cfg_mutex, sys, (new_p), (old_out), portMAX_DELAY)
 
-/* --- APP_CONFIG_T *app --- */
-#define APP_CFG_READ(field, def) SHARED_READ_FIELD(app_cfg_mutex, app, field, (def), portMAX_DELAY)
-#define APP_CFG_WRITE(field, val) SHARED_WRITE_FIELD(app_cfg_mutex, app, field, (val), portMAX_DELAY)
-#define APP_CFG_READ_STR(field, buf) SHARED_READ_STR(app_cfg_mutex, app, field, (buf), portMAX_DELAY)
-#define APP_CFG_WRITE_STR(field, str) SHARED_WRITE_STR(app_cfg_mutex, app, field, (str), portMAX_DELAY)
-#define APP_CFG_COPY(dest_ptr) SHARED_GET_COPY(app_cfg_mutex, app, (dest_ptr), portMAX_DELAY)
-#define APP_CFG_SWAP(new_p, old_out) SHARED_REPLACE_PTR(app_cfg_mutex, app, (new_p), (old_out), portMAX_DELAY)
+/* --- APP_CONFIG_T *cfg --- */
+#define APP_CFG_READ(field, def) SHARED_READ_FIELD(app_cfg_mutex, cfg, field, (def), portMAX_DELAY)
+#define APP_CFG_WRITE(field, val) SHARED_WRITE_FIELD(app_cfg_mutex, cfg, field, (val), portMAX_DELAY)
+#define APP_CFG_READ_STR(field, buf) SHARED_READ_STR(app_cfg_mutex, cfg, field, (buf), portMAX_DELAY)
+#define APP_CFG_WRITE_STR(field, str) SHARED_WRITE_STR(app_cfg_mutex, cfg, field, (str), portMAX_DELAY)
+#define APP_CFG_COPY(dest_ptr) SHARED_GET_COPY(app_cfg_mutex, cfg, (dest_ptr), portMAX_DELAY)
+#define APP_CFG_SWAP(new_p, old_out) SHARED_REPLACE_PTR(app_cfg_mutex, cfg, (new_p), (old_out), portMAX_DELAY)
 
 /* --- SYS_WEB_VARIABLES_T sys_web (passes &sys_web) --- */
 #define SYS_WEB_READ(field, def) SHARED_READ_FIELD(sys_web_mutex, &sys_web, field, (def), portMAX_DELAY)
@@ -246,7 +246,7 @@ static inline SemaphoreHandle_t _generic_mutex_acquire(SemaphoreHandle_t mtx, Ti
         Note: On ARM Cortex-M33, double is 64-bit (8 bytes), which is not hardware-atomic across two 32-bit loads. 
         Using the mutext protected macro prevents torn 64-bit reads if a task updates coordinates while another reads them.
 
-5. Swapping APP_CONFIG_T *app or SYSTEM_CONFIG_T *sys on config reload:
+5. Swapping APP_CONFIG_T *cfg or SYSTEM_CONFIG_T *sys on config reload:
 
        APP_CONFIG_T *new_app = pvPortMalloc(sizeof(APP_CONFIG_T));
        // ... load from flash and verify CRC ...
